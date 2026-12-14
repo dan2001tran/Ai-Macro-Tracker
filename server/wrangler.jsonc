@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "macro-tracker",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "vars": {
+    // IANA timezone used when a client omits the date. Change to yours.
+    "TIMEZONE": "America/Los_Angeles"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "macro-tracker",
+      // Replace with the id printed by `npx wrangler d1 create macro-tracker`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // AUTH_TOKEN is a secret: `npx wrangler secret put AUTH_TOKEN` (remote)
+  // or a `.dev.vars` file with AUTH_TOKEN=... (local, gitignored).
+}

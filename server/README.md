@@ -1,0 +1,55 @@
+# macro-tracker server
+
+Cloudflare Worker + D1. One data store, two doors:
+
+- `POST /mcp/<AUTH_TOKEN>`: MCP (Streamable HTTP). Add it to claude.ai as a custom connector.
+- `/api/*` with `Authorization: Bearer <AUTH_TOKEN>`: JSON API for the iOS app.
+
+## MCP tools
+
+| Tool | What Claude does with it |
+|---|---|
+| `log_food` | Estimates macros for what you describe, logs it. Checks `search_foods` first for consistency. |
+| `get_day` | Today's (or any day's) entries, totals, targets, remaining. |
+| `search_foods` | Foods you've logged before, with the macros used last time. |
+| `update_entry` / `delete_entry` | Fix or remove an entry by id. |
+| `set_targets` | Daily calorie and macro goals. |
+
+## REST API
+
+| Method | Path | Body / query |
+|---|---|---|
+| GET | `/api/day?date=YYYY-MM-DD` | date optional, defaults to today in `TIMEZONE` |
+| POST | `/api/entries` | `{name, serving?, quantity?, kcal, protein_g, carbs_g, fat_g, note?, date?}` (macros per serving) |
+| PATCH | `/api/entries/:id` | any subset of the fields above |
+| DELETE | `/api/entries/:id` | |
+| GET / PUT | `/api/targets` | `{kcal, protein_g, carbs_g, fat_g}` |
+| GET | `/api/foods?q=&limit=` | saved foods matching `q` |
+
+## Local development
+
+```bash
+npm install
+echo 'AUTH_TOKEN=devtoken' > .dev.vars
+npx wrangler d1 migrations apply macro-tracker --local
+npm run dev
+```
+
+`npm test` starts a throwaway local instance and exercises both the REST API and the MCP endpoint.
+
+## Deploy (once)
+
+1. `npx wrangler login`
+2. `npx wrangler d1 create macro-tracker` and paste the printed `database_id` into `wrangler.jsonc`.
+3. Set `TIMEZONE` in `wrangler.jsonc` to your IANA zone.
+4. `npx wrangler d1 migrations apply macro-tracker --remote`
+5. `openssl rand -hex 32` to make a token, then `npx wrangler secret put AUTH_TOKEN` and paste it.
+6. `npm run deploy`. Note the `https://macro-tracker.<you>.workers.dev` URL.
+
+## Connect Claude
+
+claude.ai → Settings → Connectors → Add custom connector. Name it "Macro Tracker" and use
+`https://macro-tracker.<you>.workers.dev/mcp/<AUTH_TOKEN>` as the URL, no OAuth. It then
+appears in the Claude iPhone app, desktop and web. Try: "log a banh mi with grilled pork for lunch".
+
+The token in the URL is the only thing protecting your data; treat the URL like a password.

@@ -10,15 +10,22 @@ the workflow becomes: ask Claude for the macros, then type them in by hand.
 
 ## The idea
 
-Cut out the middle step. The app keeps a local log of everything eaten today
-and its macro totals against your targets. To add food you describe it in plain
-language and Claude estimates the macros, which you can adjust before saving.
-Anything you log once is saved so you can re-log it in one tap.
+Cut out the middle step, and use the Claude subscription you already pay for.
+The tracker's data store is exposed to Claude as a custom connector (a small
+MCP server). You tell the Claude app "log a banh mi with grilled pork", Claude
+estimates the macros and logs them. The iOS app shows today's totals against
+your targets, lets you fix an entry, and re-logs anything you've eaten before
+in one tap.
+
+## Layout
+
+- `server/`: Cloudflare Worker + D1 database. MCP endpoint for Claude and a
+  JSON API for the app.
+- `ios/`: SwiftUI app.
 
 ## Status
 
-Repository set up; product decisions in progress. See the planning discussion
-in the project's Claude Code sessions.
+Architecture decided; building the server first, then the app.
 
 ## Development
 

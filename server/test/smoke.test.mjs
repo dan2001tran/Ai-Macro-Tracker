@@ -1,0 +1,118 @@
+// Starts `wrangler dev` against a local D1, then exercises the REST API and the MCP endpoint.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, execSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const PORT = 8787 + Math.floor(Math.random() * 1000);
+const BASE = `http://127.0.0.1:${PORT}`;
+const TOKEN = "testtoken";
+const persist = mkdtempSync(join(tmpdir(), "macro-d1-"));
+const env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" };
+let wrangler;
+
+before(async () => {
+  execSync(`npx wrangler d1 migrations apply macro-tracker --local --persist-to ${persist}`, { env, stdio: "pipe" });
+  wrangler = spawn(
+    "npx",
+    ["wrangler", "dev", "--port", String(PORT), "--persist-to", persist, "--var", `AUTH_TOKEN:${TOKEN}`, "--show-interactive-dev-session=false"],
+    { env, stdio: "ignore", detached: true },
+  );
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    try {
+      if ((await fetch(BASE + "/")).ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error("wrangler dev did not start");
+});
+// Kill the whole process group: wrangler spawns workerd children that would otherwise outlive it.
+after(() => {
+  if (wrangler?.pid) process.kill(-wrangler.pid, "SIGTERM");
+});
+
+const api = async (method, path, body) => {
+  const r = await fetch(BASE + "/api" + path, {
+    method,
+    headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: r.status, body: await r.json() };
+};
+
+test("rejects a bad token", async () => {
+  const r = await fetch(BASE + "/api/day", { headers: { authorization: "Bearer nope" } });
+  assert.equal(r.status, 401);
+  assert.equal((await fetch(BASE + "/mcp/nope", { method: "POST" })).status, 401);
+});
+
+test("REST: targets, log, totals, update, search, delete", async () => {
+  assert.equal((await api("PUT", "/targets", { kcal: 2200, protein_g: 180, carbs_g: 220, fat_g: 70 })).status, 200);
+
+  const banhMi = { date: "2026-01-05", name: "Banh mi, grilled pork", serving: "1 sandwich (~250g)", kcal: 560, protein_g: 24, carbs_g: 62, fat_g: 22 };
+  const created = await api("POST", "/entries", banhMi);
+  assert.equal(created.status, 201);
+  assert.equal(created.body.quantity, 1);
+
+  const thighs = await api("POST", "/entries", { date: "2026-01-05", name: "Grilled chicken thighs", serving: "100g cooked", quantity: 1.5, kcal: 209, protein_g: 26, carbs_g: 0, fat_g: 11 });
+  assert.equal(thighs.status, 201);
+
+  let day = await api("GET", "/day?date=2026-01-05");
+  assert.equal(day.body.entries.length, 2);
+  assert.deepEqual(day.body.totals, { kcal: 873.5, protein_g: 63, carbs_g: 62, fat_g: 38.5 });
+  assert.equal(day.body.remaining.kcal, 1326.5);
+
+  const upd = await api("PATCH", `/entries/${created.body.id}`, { quantity: 2 });
+  assert.equal(upd.body.quantity, 2);
+  day = await api("GET", "/day?date=2026-01-05");
+  assert.equal(day.body.totals.kcal, 1433.5);
+
+  const foods = await api("GET", "/foods?q=banh");
+  assert.equal(foods.body.length, 1);
+  assert.equal(foods.body[0].kcal, 560);
+  assert.equal(foods.body[0].times, 1);
+
+  assert.equal((await api("POST", "/entries", { name: "x", kcal: -1, protein_g: 0, carbs_g: 0, fat_g: 0 })).status, 400);
+  assert.equal((await api("DELETE", `/entries/${thighs.body.id}`)).status, 200);
+  assert.equal((await api("DELETE", `/entries/${thighs.body.id}`)).status, 404);
+  assert.equal((await api("GET", "/day?date=2026-01-05")).body.entries.length, 1);
+});
+
+test("MCP: initialize, list tools, log_food, get_day", async () => {
+  let id = 0;
+  const rpc = async (method, params) => {
+    const r = await fetch(`${BASE}/mcp/${TOKEN}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+    });
+    const text = await r.text();
+    assert.equal(r.status, 200, text);
+    return JSON.parse(text).result;
+  };
+  const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } });
+  assert.equal(init.serverInfo.name, "macro-tracker");
+
+  const tools = await rpc("tools/list", {});
+  assert.deepEqual(
+    tools.tools.map((t) => t.name).sort(),
+    ["delete_entry", "get_day", "log_food", "search_foods", "set_targets", "update_entry"],
+  );
+
+  const logged = await rpc("tools/call", {
+    name: "log_food",
+    arguments: { date: "2026-01-06", name: "Pho ga", serving: "1 large bowl", kcal: 450, protein_g: 30, carbs_g: 55, fat_g: 10 },
+  });
+  const payload = JSON.parse(logged.content[0].text);
+  assert.equal(payload.entry.name, "Pho ga");
+  assert.equal(payload.remaining.kcal, 1750);
+
+  const day = JSON.parse((await rpc("tools/call", { name: "get_day", arguments: { date: "2026-01-06" } })).content[0].text);
+  assert.equal(day.entries.length, 1);
+
+  const missing = await rpc("tools/call", { name: "delete_entry", arguments: { id: 99999 } });
+  assert.equal(missing.isError, true);
+});

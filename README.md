@@ -23,9 +23,20 @@ in one tap.
   JSON API for the app.
 - `ios/`: SwiftUI app.
 
+## Getting it running
+
+1. **Server**: follow [`server/README.md`](server/README.md) to deploy the Worker, create the
+   D1 database and set an `AUTH_TOKEN`. Takes about five minutes and runs on the free tier.
+2. **Connect Claude**: add `https://<worker>/mcp/<token>` as a custom connector in claude.ai.
+   It shows up in the Claude iPhone app too.
+3. **App**: `brew install xcodegen`, then in `ios/` run `xcodegen generate` and open
+   `MacroTracker.xcodeproj`. Pick your team under Signing, run on your phone, and enter the
+   Worker URL and token in the first screen. A free Apple ID works; the install expires
+   after 7 days, a paid developer account removes that limit.
+
 ## Status
 
-Architecture decided; building the server first, then the app.
+Server and app written; CI builds both. Not yet run on a real phone.
 
 ## Development
 

@@ -1,0 +1,19 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.xcscmblueprint
+*.xccheckout
+.swiftpm/
+.build/
+
+# macOS
+.DS_Store
+
+# Secrets (API keys live in Keychain or a local xcconfig, never in git)
+Secrets.xcconfig
+*.local.xcconfig
+
+# Claude Code local overrides
+.claude/settings.local.json

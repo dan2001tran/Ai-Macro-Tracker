@@ -1,0 +1,51 @@
+# XcodeGen spec. `xcodegen generate` produces MacroTracker.xcodeproj (gitignored).
+name: MacroTracker
+options:
+  bundleIdPrefix: com.dantran
+  deploymentTarget:
+    iOS: "18.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: ""
+targets:
+  MacroTracker:
+    type: application
+    platform: iOS
+    sources: [MacroTracker]
+    info:
+      path: MacroTracker/Info.plist
+      properties:
+        CFBundleDisplayName: Macros
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dantran.macrotracker
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: false
+  MacroTrackerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [MacroTrackerTests]
+    dependencies:
+      - target: MacroTracker
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+schemes:
+  MacroTracker:
+    build:
+      targets:
+        MacroTracker: all
+        MacroTrackerTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [MacroTrackerTests]

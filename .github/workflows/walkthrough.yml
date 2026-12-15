@@ -115,6 +115,9 @@ jobs:
       # can be fetched with git and linked from the README. [skip ci] keeps this from looping.
       - name: Commit the video
         working-directory: .
+        env:
+          # This workflow's push paths: a newer commit touching them starts a newer run.
+          TRIGGER_PATHS: .github/workflows/walkthrough.yml ios/MacroTrackerUITests/WalkthroughTests.swift
         run: |
           mkdir -p docs
           cp walkthrough/walkthrough.mp4 docs/walkthrough.mp4

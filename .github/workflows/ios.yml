@@ -73,4 +73,7 @@ jobs:
       # path filter and the message carries [skip ci], so this push cannot start another run.
       - name: Commit screenshots
         working-directory: .
+        env:
+          # This workflow's push paths: a newer commit touching them starts a newer run.
+          TRIGGER_PATHS: ios server .github/workflows/ios.yml .github/scripts/push-ci-output.sh
         run: .github/scripts/push-ci-output.sh "Update app screenshots [skip ci]" docs/screenshots

@@ -1,6 +1,6 @@
 # Running the app on your iPhone with TestFlight
 
-Every push to the default branch that touches `ios/` archives the app on a
+Every push to `main` that touches `ios/` archives the app on a
 GitHub-hosted macOS runner, signs it with Apple's cloud-managed distribution
 certificate, and uploads it to App Store Connect. A few minutes after the run
 finishes it appears in the TestFlight app on your phone. You can also start a

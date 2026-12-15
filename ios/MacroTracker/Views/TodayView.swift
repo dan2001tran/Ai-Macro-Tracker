@@ -47,9 +47,10 @@ struct TodayView: View {
     private var subtitle: String {
         guard let d = DayKey.date(model.date) else { return "" }
         let date = d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
-        let count = model.day.map { "\($0.entries.count) \($0.entries.count == 1 ? "entry" : "entries")" }
-        if model.dateTitle == date { return count ?? "" }
-        return [date, count].compactMap { $0 }.joined(separator: " · ")
+        let titled = model.dateTitle == date  // older days use the date itself as the title
+        guard let n = model.day?.entries.count else { return titled ? "" : date }
+        let count = "\(n) \(n == 1 ? "entry" : "entries")"
+        return titled ? count : "\(date) · \(count)"
     }
 
     private func dayContent(_ day: Day) -> some View {

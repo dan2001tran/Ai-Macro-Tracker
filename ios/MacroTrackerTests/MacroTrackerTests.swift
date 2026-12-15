@@ -52,6 +52,7 @@ import Testing
     #expect(Standing.calories(eaten: 1424, target: 2300) == .onTrack)
     #expect(Standing.calories(eaten: 2400, target: 2300) == .over)
     #expect(Standing.calories(eaten: 2300, target: 2300) == .onTrack)
+    #expect(Standing.calories(eaten: 2300.4, target: 2300) == .onTrack)
     #expect(Standing.protein(eaten: 96, target: 180, dayFraction: 0.95) == .behind)
     #expect(Standing.protein(eaten: 96, target: 180, dayFraction: 0.5) == .onTrack)
     // share 0.35; 0.35 + 0.15 == 0.5 exactly in Double, so this sits on the limit.

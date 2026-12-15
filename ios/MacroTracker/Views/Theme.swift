@@ -62,9 +62,9 @@ enum Standing: Equatable {
         }
     }
 
-    /// Calories: only going over is bad.
+    /// Calories: only going over is bad. Under half a kcal over still displays as 0, so it isn't over.
     static func calories(eaten: Double, target: Double) -> Standing {
-        eaten > target ? .over : .onTrack
+        eaten - target >= 0.5 ? .over : .onTrack
     }
 
     /// Protein: behind when the share eaten lags the share of the eating day gone by more than 15 points.

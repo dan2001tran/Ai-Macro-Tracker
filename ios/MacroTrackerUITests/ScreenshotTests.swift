@@ -74,7 +74,12 @@ final class ScreenshotTests: XCTestCase {
         app.launchEnvironment["MACRO_TOKEN"] = token
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Logged"].waitForExistence(timeout: 20), "Today screen did not load from \(url)")
+        // At this size the "Logged" caption sits at the bottom edge, under the tab bar, so whether it
+        // shows depends on small layout changes. The summary panel is at the top at every text size
+        // and only appears once the day has loaded, so wait for it instead.
+        let summary = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Calories")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 20),
+                      "Today screen did not load from \(url). Screen: \(app.debugDescription.prefix(1500))")
         save(app, "8-today-large-text", in: dir)
         app.tabBars.buttons["Foods"].tap()
         XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))

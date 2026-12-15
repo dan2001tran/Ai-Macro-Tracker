@@ -47,6 +47,7 @@ struct HistoryView: View {
             .navigationTitle("History")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { IconToggle(selection: $mode) }
+                    .sharedBackgroundVisibility(.hidden)
             }
             .navigationDestination(for: String.self) { DayDetailView(date: $0) }
             .task { await load() }
@@ -63,19 +64,13 @@ struct HistoryView: View {
                                    description: Text("Days you log show up here once they're over."))
         }
         ForEach(months(past)) { group in
-            FormSection {
-                CaptionRow(group.title) { Text("avg \(average(group.days).kcalText) kcal") }
-                ForEach(group.days) { day in
-                    NavigationLink(value: day.date) { DaySummaryRow(day: day, targets: history.targets) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("day-row")
-                }
+            VStack(spacing: 10) {
+                CaptionRow(group.title, loose: true) { Text("avg \(average(group.days).kcalText) kcal") }
+                ForEach(group.days) { day in dayCard(day, targets: history.targets) }
             }
         }
         if !reachedStart && !past.isEmpty {
-            Button("Show Earlier Days") { Task { await extend() } }
-                .font(.subheadline)
-                .padding(.vertical, 8)
+            FormButton("Show Earlier Days") { Task { await extend() } }
         }
     }
 
@@ -134,19 +129,22 @@ struct HistoryView: View {
         .padding(16)
         .glassCard()
         if let key = selected ?? defaultSelection(history), let day = history.days.first(where: { $0.date == key }) {
-            FormSection {
-                NavigationLink(value: day.date) { DaySummaryRow(day: day, targets: history.targets) }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("day-row")
-            }
+            dayCard(day, targets: history.targets)
         } else if let key = selected {
-            FormSection {
-                NavigationLink(value: key) {
-                    CaptionRow(DayKey.title(key)) { Text("Nothing logged") }
-                }
-                .buttonStyle(.plain)
+            NavigationLink(value: key) {
+                CaptionRow(DayKey.title(key)) { Text("Nothing logged") }
             }
+            .buttonStyle(.plain)
+            .glassCard()
         }
+    }
+
+    /// One day as its own raised glass card that opens the day.
+    private func dayCard(_ day: DaySummary, targets: Macros?) -> some View {
+        NavigationLink(value: day.date) { DaySummaryRow(day: day, targets: targets) }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("day-row")
+            .glassCard()
     }
 
     private func legend(_ standing: Standing, _ text: String) -> some View {

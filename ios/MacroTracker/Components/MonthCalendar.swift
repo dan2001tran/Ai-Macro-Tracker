@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A month grid of days. A day in `marks` gets a dot in its standing's colour and can be tapped;
-/// today is tinted and the selected day filled with the accent.
+/// today is tinted and the selected day raised in the accent.
 struct MonthCalendar: View {
     var month: Date
     var marks: [String: Standing]
@@ -33,14 +33,16 @@ struct MonthCalendar: View {
         let isSelected = selection == key
         let mark = marks[key]
         let ink: Color = isSelected ? .white : isToday ? Theme.accent : date > .now ? Color(.tertiaryLabel) : .primary
-        let fill: Color = isSelected ? Theme.accent : isToday ? Theme.accent.opacity(0.12) : .clear
+        let fill: Color = isToday ? Theme.accent.opacity(0.12) : .clear
         return Button { selection = key } label: {
             VStack(spacing: 3) {
                 Text("\(calendar.component(.day, from: date))")
                     .font(.subheadline.monospacedDigit().weight(isSelected || isToday ? .bold : .regular))
                     .foregroundStyle(ink)
                     .frame(width: 32, height: 32)
-                    .background(Circle().fill(fill))
+                    .background {
+                        if isSelected { Circle().gem() } else { Circle().fill(fill) }
+                    }
                 Circle().fill(mark?.tint ?? .clear).frame(width: 5, height: 5)
             }
             .frame(maxWidth: .infinity, minHeight: 46)

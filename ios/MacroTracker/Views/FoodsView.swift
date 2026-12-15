@@ -37,10 +37,8 @@ struct FoodsView: View {
                                     Button("Log \(food.name)", systemImage: "plus") { Task { await log(food) } }
                                         .labelStyle(.iconOnly)
                                         .buttonStyle(.glass)
-                                        .tint(Theme.accent)
+                                        .padding(.trailing, 18)
                                 }
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 10)
                                 if food.id != foods.last?.id { Divider().padding(.leading, 18) }
                             }
                         }
@@ -70,6 +68,7 @@ struct FoodsView: View {
             foods = try await api.foods(query: query)
             error = nil
         } catch {
+            if Task.isCancelled { return }
             self.error = error.localizedDescription
         }
         loaded = true
@@ -100,6 +99,8 @@ struct FoodRow: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .padding(.leading, 18)
+        .padding(.vertical, 11)
         .contentShape(Rectangle())
     }
 }

@@ -69,7 +69,6 @@ jobs:
               CODE_SIGNING_ALLOWED=NO
           done
           ls -R "$GITHUB_WORKSPACE/docs/screenshots"
-      # Keep the screenshots on every run, so a pull request's look can be checked before it merges.
       # -quiet hides why a test failed, so print the failures from the result bundle.
       - name: Show test failures
         if: failure()
@@ -77,6 +76,7 @@ jobs:
           for r in "$RUNNER_TEMP"/*.xcresult; do
             xcrun xcresulttool get test-results summary --path "$r" --compact || true
           done
+      # Keep the screenshots on every run, so a pull request's look can be checked before it merges.
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -93,9 +93,4 @@ jobs:
           git diff --cached --quiet && exit 0
           git -c user.name=github-actions -c user.email=github-actions@github.com \
             commit -m "Update app screenshots [skip ci]"
-          # The walkthrough workflow commits its video to the same branch, so pick up its commit first.
-          for i in 1 2 3; do
-            git pull --rebase -q origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
-            sleep 5
-          done
-          exit 1
+          git push origin HEAD:${{ github.ref_name }}

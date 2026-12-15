@@ -30,6 +30,9 @@ jobs:
             | jq -r '[.devices | to_entries | sort_by(.key | [scan("[0-9]+") | tonumber]) | reverse | .[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | .[0].udid')
           test -n "$UDID" && test "$UDID" != null
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          # Boot now so first-boot banners (Apple Intelligence) come and go during the build
+          # instead of covering the app and stalling every tap.
+          xcrun simctl boot "$UDID"
       - name: Start a local server with sample data
         working-directory: server
         run: |
@@ -75,10 +78,12 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
           xcrun simctl ui "$UDID" appearance light
-          python3 -c 'import time; print(time.time())' > "$OUT/recording-start"
-          xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/raw.mov" &
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/raw.mov" > "$OUT/recorder.log" 2>&1 &
           REC=$!
-          sleep 2
+          # recordVideo can take a while to start; the trim needs the time its first frame was taken.
+          for i in $(seq 1 120); do grep -q "Recording started" "$OUT/recorder.log" && break; sleep 1; done
+          python3 -c 'import time; print(time.time())' > "$OUT/recording-start"
+          cat "$OUT/recorder.log"
           set +e
           xcodebuild test-without-building \
             -project MacroTracker.xcodeproj -scheme MacroTracker \

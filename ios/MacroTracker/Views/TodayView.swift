@@ -171,7 +171,7 @@ struct SummaryPanel: View {
                         .foregroundStyle(.secondary)
                 }
                 .padding(.top, 12)
-                Text("\(eaten.macroText) / \(target.macroText)")
+                Text(unit == "kcal" ? "\(eaten.kcalText) / \(target.kcalText)" : "\(eaten.macroText) / \(target.macroText)")
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
                     .padding(.top, 8)

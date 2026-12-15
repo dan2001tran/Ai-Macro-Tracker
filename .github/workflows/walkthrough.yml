@@ -112,7 +112,8 @@ jobs:
             -movflags +faststart -an walkthrough.mp4
           ls -la
       # Also commit the video to the branch that ran, like ios.yml does with screenshots, so it
-      # can be fetched with git and linked from the README. [skip ci] keeps this from looping.
+      # can be fetched with git and linked from the README. It can't loop: GITHUB_TOKEN pushes
+      # start no workflows. No [skip ci] marker, for the reason given in ios.yml.
       - name: Commit the video
         working-directory: .
         env:
@@ -121,7 +122,7 @@ jobs:
         run: |
           mkdir -p docs
           cp walkthrough/walkthrough.mp4 docs/walkthrough.mp4
-          .github/scripts/push-ci-output.sh "Update walkthrough video [skip ci]" docs/walkthrough.mp4
+          .github/scripts/push-ci-output.sh "Update walkthrough video" docs/walkthrough.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: walkthrough

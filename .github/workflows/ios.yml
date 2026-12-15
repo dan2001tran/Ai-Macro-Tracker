@@ -77,7 +77,6 @@ jobs:
               CODE_SIGNING_ALLOWED=NO
           done
           ls -R "$GITHUB_WORKSPACE/docs/screenshots"
-<<<<<<< HEAD
       # -quiet hides why a test failed, so print the failures from the result bundle.
       - name: Show test failures
         if: failure()
@@ -92,14 +91,10 @@ jobs:
         with:
           name: screenshots
           path: docs/screenshots
-      # Commit the screenshots so they show in the README. docs/ is outside this workflow's
-      # path filter and the message carries [skip ci], so this push cannot start another run.
-=======
       # Commit the screenshots so they show in the README. This push can't start another run:
       # pushes made with GITHUB_TOKEN never trigger workflows, and docs/ is outside every path
       # filter. No [skip ci] in the message: a squash merge copies it into main's commit, and
       # then GitHub skips every workflow on that push (TestFlight and the deploy included).
->>>>>>> origin/main
       - name: Commit screenshots
         working-directory: .
         env:

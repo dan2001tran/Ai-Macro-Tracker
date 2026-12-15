@@ -27,6 +27,9 @@ Captured by CI from the simulator against sample data (`docs/screenshots/`).
 
 Dark mode: [Today](docs/screenshots/dark/1-today.png), [Foods](docs/screenshots/dark/3-foods.png).
 
+Walkthrough video: [`docs/walkthrough.mp4`](docs/walkthrough.mp4), recorded by the
+`Walkthrough video` workflow (rerun it from the Actions tab).
+
 ## Layout
 
 - `server/`: Cloudflare Worker + D1 database. MCP endpoint for Claude and a

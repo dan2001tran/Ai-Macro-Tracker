@@ -1,0 +1,135 @@
+# Records a walkthrough video of the app: boots an iPhone simulator against a local server
+# with sample data, drives the app with WalkthroughTests, and uploads the .mp4 as an artifact.
+# Rerun from the Actions tab (Run workflow), or push a change to this file or the test.
+name: Walkthrough video
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/walkthrough.yml", "ios/MacroTrackerUITests/WalkthroughTests.swift"]
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      # Newest iOS runtime first, same pick as ios.yml.
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices | to_entries | sort_by(.key | [scan("[0-9]+") | tonumber]) | reverse | .[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | .[0].udid')
+          test -n "$UDID" && test "$UDID" != null
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          # Boot now so first-boot banners (Apple Intelligence) come and go during the build
+          # instead of covering the app and stalling every tap.
+          xcrun simctl boot "$UDID"
+      - name: Start a local server with sample data
+        working-directory: server
+        run: |
+          npm ci
+          echo 'AUTH_TOKEN=ci' > .dev.vars
+          npx wrangler d1 migrations apply macro-tracker --local
+          (npx wrangler dev --port 8787 --show-interactive-dev-session=false > wrangler.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8787/ && break; sleep 1; done
+          api() { curl -sf -X "$1" "http://127.0.0.1:8787/api$2" -H 'authorization: Bearer ci' -H 'content-type: application/json' -d "$3" > /dev/null; }
+          log() { api POST /entries "{\"date\":\"$1\",\"name\":\"$2\",\"serving\":\"$3\",\"quantity\":$4,\"kcal\":$5,\"protein_g\":$6,\"carbs_g\":$7,\"fat_g\":$8}"; }
+          today=$(date +%F)
+          api PUT /targets '{"kcal":2300,"protein_g":180,"carbs_g":240,"fat_g":75}'
+          # A few earlier days so Foods has history and the previous day has entries.
+          for n in 3 2 1; do
+            d=$(date -v-${n}d +%F)
+            log "$d" "Overnight oats with blueberries" "1 jar (~350g)" 1 420 18 62 11
+            log "$d" "Grilled chicken thighs" "100g cooked" 2 209 26 0 11
+            log "$d" "Greek yogurt, 2%" "170g cup" 1 130 15 6 4
+          done
+          log "$(date -v-1d +%F)" "Chicken pho" "1 bowl (~650g)" 1 480 36 58 10
+          log "$(date -v-2d +%F)" "Protein shake, whey + milk" "1 shaker" 1 310 42 18 8
+          log "$today" "Overnight oats with blueberries" "1 jar (~350g)" 1 420 18 62 11
+          log "$today" "Banh mi, grilled pork" "1 sandwich (~250g)" 1 560 24 62 22
+          log "$today" "Grilled chicken thighs" "100g cooked" 1.5 209 26 0 11
+          log "$today" "Greek yogurt, 2%" "170g cup" 1 130 15 6 4
+      # Generic destination: the simulator is still booting, and a specific id can fail to resolve then.
+      - name: Build for testing
+        run: |
+          xcodebuild build-for-testing -quiet \
+            -project MacroTracker.xcodeproj -scheme MacroTracker \
+            -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO
+      - name: Record the walkthrough
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+          OUT: ${{ github.workspace }}/walkthrough
+          TEST_RUNNER_WALKTHROUGH_DIR: ${{ github.workspace }}/walkthrough
+          TEST_RUNNER_WALKTHROUGH_SERVER_URL: http://127.0.0.1:8787
+          TEST_RUNNER_WALKTHROUGH_TOKEN: ci
+        run: |
+          mkdir -p "$OUT"
+          xcrun simctl boot "$UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          xcrun simctl ui "$UDID" appearance light
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/raw.mov" > "$OUT/recorder.log" 2>&1 &
+          REC=$!
+          # recordVideo can take a while to start; the trim needs the time its first frame was taken.
+          for i in $(seq 1 120); do grep -q "Recording started" "$OUT/recorder.log" && break; sleep 1; done
+          python3 -c 'import time; print(time.time())' > "$OUT/recording-start"
+          cat "$OUT/recorder.log"
+          set +e
+          xcodebuild test-without-building \
+            -project MacroTracker.xcodeproj -scheme MacroTracker \
+            -destination "id=$UDID" \
+            -only-testing:MacroTrackerUITests/WalkthroughTests \
+            CODE_SIGNING_ALLOWED=NO
+          STATUS=$?
+          set -e
+          kill -INT $REC
+          wait $REC || true
+          ls -la "$OUT"
+          echo "xcodebuild exit status: $STATUS"
+      - name: Trim and compress
+        working-directory: walkthrough
+        run: |
+          command -v ffmpeg || brew install ffmpeg
+          # Keep only the app: the test writes its start and end times to "start" and "end".
+          TRIM=()
+          if [ -f start ]; then
+            OFFSET=$(python3 -c 'print(max(0, float(open("start").read()) - float(open("recording-start").read()) - 0.5))')
+            TRIM+=(-ss "$OFFSET")
+            if [ -f end ]; then TRIM+=(-t "$(python3 -c 'print(float(open("end").read()) - float(open("start").read()) + 1.5)')"); fi
+          fi
+          echo "Trim: ${TRIM[*]}"
+          ffmpeg -y -loglevel error "${TRIM[@]}" -i raw.mov \
+            -vf "scale=-2:1600,fps=30" -c:v libx264 -pix_fmt yuv420p -crf 26 -preset medium \
+            -movflags +faststart -an walkthrough.mp4
+          ls -la
+      # Also commit the video to the branch that ran, like ios.yml does with screenshots, so it
+      # can be fetched with git and linked from the README. [skip ci] keeps this from looping.
+      - name: Commit the video
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        working-directory: .
+        run: |
+          mkdir -p docs
+          cp walkthrough/walkthrough.mp4 docs/walkthrough.mp4
+          git add docs/walkthrough.mp4
+          git -c user.name=github-actions -c user.email=github-actions@github.com \
+            commit -m "Update walkthrough video [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase -q origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && break
+            sleep 5
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: walkthrough
+          path: |
+            walkthrough/walkthrough.mp4
+            server/wrangler.log
+          if-no-files-found: error

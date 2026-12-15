@@ -1,0 +1,151 @@
+import XCTest
+
+/// Drives the app through its main screens at a watchable pace while CI records the simulator
+/// (.github/workflows/walkthrough.yml). Not a behavior test: the video is the deliverable, so a
+/// step that misses carries on instead of stopping the recording.
+@MainActor
+final class WalkthroughTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    func testWalkthrough() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let dir = env["WALKTHROUGH_DIR"], let url = env["WALKTHROUGH_SERVER_URL"], let token = env["WALKTHROUGH_TOKEN"] else {
+            throw XCTSkip("Set WALKTHROUGH_DIR, WALKTHROUGH_SERVER_URL and WALKTHROUGH_TOKEN to record the walkthrough")
+        }
+        continueAfterFailure = true
+
+        app = XCUIApplication()
+        app.launchArguments = ["-serverURL", url]
+        app.launchEnvironment["MACRO_TOKEN"] = token
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        app.launch()
+        // The workflow trims the video to start here, cutting the test runner's launch.
+        try String(Date().timeIntervalSince1970).write(toFile: "\(dir)/start", atomically: true, encoding: .utf8)
+
+        // Today: totals against targets, then the logged list.
+        XCTAssertTrue(app.staticTexts["Logged"].waitForExistence(timeout: 20), "Today screen did not load from \(url)")
+        pause(4)
+
+        // Open an entry to show the editor, change the servings from 1.5 to 2, save.
+        if tap(entry("Grilled chicken thighs")) {
+            pause(2)
+            let servings = app.textFields.matching(NSPredicate(format: "placeholderValue == '1'")).firstMatch
+            // The field is right-aligned: tap its right edge so the cursor lands after the text.
+            if focus(servings, at: CGVector(dx: 0.98, dy: 0.5)) {
+                servings.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "2")
+                pause(1)
+                focus(app.textFields["Food"])  // moves focus so the number commits
+                pause(2)
+            }
+            saveOrCancel()
+            pause(3)
+        }
+
+        // Add a new food by hand.
+        if tap(app.navigationBars.buttons["Add food"]) {
+            pause(1)
+            type("Pho tai, large bowl", into: app.textFields["Food"])
+            type("1 bowl (~700g)", into: app.textFields["Serving, e.g. 1 sandwich (~250g)"])
+            for (label, value) in [("Calories", "520"), ("Protein", "38"), ("Carbs", "62"), ("Fat", "12")] {
+                type(value, into: app.textFields[label])
+            }
+            focus(app.textFields["Food"])
+            pause(2)
+            saveOrCancel()
+            pause(4)
+        }
+
+        // Yesterday, then back to today.
+        if tap(app.navigationBars.buttons["Previous day"]) {
+            pause(3)
+            tap(app.navigationBars.buttons["Next day"])
+            pause(2)
+        }
+
+        // Settings: server, daily targets, the connector URL for claude.ai.
+        if tap(app.tabBars.buttons["Settings"]) {
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+            pause(3)
+            if tap(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Daily targets")).firstMatch) {
+                pause(3)
+                tap(app.navigationBars.buttons.element(boundBy: 0))
+                pause(2)
+            }
+        }
+
+        // Foods: everything logged before, re-logged with one tap.
+        if tap(app.tabBars.buttons["Foods"]) {
+            XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))
+            pause(3)
+            tap(app.buttons["Log Greek yogurt, 2%"])
+            pause(2)
+        }
+
+        // Today again, with the second yogurt in the totals.
+        if tap(app.tabBars.buttons["Today"]) {
+            pause(4)
+        }
+
+        // Last, search Foods. Search hides the tab bar, so nothing comes after it.
+        if tap(app.tabBars.buttons["Foods"]) {
+            pause(1)
+            let search = app.searchFields.firstMatch
+            type("chicken", into: search)
+            pause(4)
+        }
+
+        try String(Date().timeIntervalSince1970).write(toFile: "\(dir)/end", atomically: true, encoding: .utf8)
+    }
+
+    private func entry(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    @discardableResult
+    private func tap(_ element: XCUIElement) -> Bool {
+        guard element.waitForExistence(timeout: 5) else {
+            XCTFail("Missing \(element)")
+            return false
+        }
+        element.tap()
+        return true
+    }
+
+    /// Taps until the field has keyboard focus. typeText into an unfocused field ends the test,
+    /// which would cut the video short, so callers skip typing when this returns false.
+    @discardableResult
+    private func focus(_ field: XCUIElement, at offset: CGVector = CGVector(dx: 0.5, dy: 0.5)) -> Bool {
+        guard field.waitForExistence(timeout: 5) else {
+            XCTFail("Missing \(field)")
+            return false
+        }
+        for _ in 0..<4 {
+            field.coordinate(withNormalizedOffset: offset).tap()
+            pause(0.5)
+            if (field.value(forKey: "hasKeyboardFocus") as? Bool) == true { return true }
+        }
+        XCTFail("Could not focus \(field)")
+        return false
+    }
+
+    private func type(_ text: String, into field: XCUIElement) {
+        guard focus(field) else { return }
+        field.typeText(text)
+        pause(0.6)
+    }
+
+    /// Saves the open editor, or cancels it if a field didn't fill and Save is disabled.
+    private func saveOrCancel() {
+        let save = app.navigationBars.buttons["Save"]
+        if save.waitForExistence(timeout: 3), save.isEnabled {
+            save.tap()
+        } else {
+            XCTFail("Save was disabled")
+            tap(app.buttons["Cancel"])
+        }
+    }
+
+    private func pause(_ seconds: TimeInterval) {
+        Thread.sleep(forTimeInterval: seconds)
+    }
+}

@@ -28,6 +28,7 @@ struct EntryEditorView: View {
     @State private var note = ""
     @State private var saving = false
     @State private var error: String?
+    @State private var confirmingDelete = false
 
     private var canSave: Bool {
         !name.trimmingCharacters(in: .whitespaces).isEmpty && quantity > 0 && kcal != nil && protein != nil && carbs != nil && fat != nil
@@ -63,8 +64,12 @@ struct EntryEditorView: View {
                 }
                 if case .edit(let e) = mode {
                     Section {
-                        Button("Delete Entry", role: .destructive) { Task { await delete(e.id) } }
+                        Button("Delete Entry", role: .destructive) { confirmingDelete = true }
                             .disabled(saving)
+                            .confirmationDialog("Delete this entry?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                                Button("Delete", role: .destructive) { Task { await delete(e.id) } }
+                                Button("Cancel", role: .cancel) {}
+                            }
                     }
                 }
                 if let error {

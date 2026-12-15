@@ -7,6 +7,8 @@ struct MonthCalendar: View {
     var marks: [String: Standing]
     @Binding var selection: String?
     var calendar: Calendar = .current
+    @ScaledMetric(relativeTo: .subheadline) private var dayDiameter: CGFloat = 32
+    @ScaledMetric(relativeTo: .subheadline) private var cellHeight: CGFloat = 46
 
     var body: some View {
         VStack(spacing: 6) {
@@ -21,10 +23,12 @@ struct MonthCalendar: View {
             .accessibilityHidden(true)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) {
                 ForEach(Array(cells.enumerated()), id: \.offset) { _, key in
-                    if let key { cell(key) } else { Color.clear.frame(height: 46) }
+                    if let key { cell(key) } else { Color.clear.frame(height: cellHeight) }
                 }
             }
         }
+        // Seven columns leave about 50 pt a day, so the grid stops growing at the largest standard size.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func cell(_ key: String) -> some View {
@@ -39,13 +43,13 @@ struct MonthCalendar: View {
                 Text("\(calendar.component(.day, from: date))")
                     .font(.subheadline.monospacedDigit().weight(isSelected || isToday ? .bold : .regular))
                     .foregroundStyle(ink)
-                    .frame(width: 32, height: 32)
+                    .frame(width: dayDiameter, height: dayDiameter)
                     .background {
                         if isSelected { Circle().gem() } else { Circle().fill(fill) }
                     }
                 Circle().fill(mark?.tint ?? .clear).frame(width: 5, height: 5)
             }
-            .frame(maxWidth: .infinity, minHeight: 46)
+            .frame(maxWidth: .infinity, minHeight: cellHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

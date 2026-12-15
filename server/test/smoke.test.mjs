@@ -92,6 +92,7 @@ test("REST: days lists logged days in range, newest first", async () => {
   assert.equal(r.status, 200);
   assert.equal(r.body.targets.kcal, 2200);
   assert.deepEqual(r.body.days.map((d) => d.date), ["2026-02-03", "2026-02-01"]);
+  assert.ok(r.body.first <= "2026-02-01");
   assert.equal(r.body.days[0].count, 2);
   assert.deepEqual(r.body.days[0].totals, { kcal: 500, protein_g: 10, carbs_g: 112.5, fat_g: 1.3 });
   assert.equal((await api("GET", "/days")).status, 400);

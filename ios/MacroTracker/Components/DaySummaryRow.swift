@@ -5,23 +5,30 @@ import SwiftUI
 struct DaySummaryRow: View {
     var day: DaySummary
     var targets: Macros?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        // At accessibility sizes side-by-side parts truncate, so they stack, as on Today's summary.
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let header = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        let figures = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                              : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
         VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            header {
                 Text(DayKey.title(day.date)).font(.subheadline.weight(.semibold))
                 if let targets {
                     if day.calorieStanding(targets) == .over { StandingPill(standing: .over) }
                     if day.proteinStanding(targets) == .behind { StandingPill(standing: .behind, text: "Protein behind") }
                 }
-                Spacer(minLength: 0)
+                if !stacked { Spacer(minLength: 0) }
                 Text(day.count == 1 ? "1 entry" : "\(day.count) entries")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             if let targets {
-                HStack(alignment: .top, spacing: 16) {
+                figures {
                     TargetBar(eaten: day.totals.kcal.kcalText, target: "\(targets.kcal.kcalText) kcal",
                               fraction: targets.kcal > 0 ? day.totals.kcal / targets.kcal : 0)
                     TargetBar(eaten: day.totals.protein_g.macroText, target: "\(targets.protein_g.macroText) g P",

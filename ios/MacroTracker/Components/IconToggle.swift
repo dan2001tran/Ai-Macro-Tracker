@@ -11,6 +11,8 @@ protocol IconToggleOption: Hashable, CaseIterable, Identifiable where AllCases: 
 /// with its shared background hidden, since it brings its own glass.
 struct IconToggle<Option: IconToggleOption>: View {
     @Binding var selection: Option
+    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 46
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 36
 
     var body: some View {
         HStack(spacing: 2) {
@@ -20,7 +22,7 @@ struct IconToggle<Option: IconToggleOption>: View {
                     Image(systemName: option.systemImage)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(isOn ? Color.white : Theme.accent)
-                        .frame(width: 46, height: 36)
+                        .frame(width: width, height: height)
                         .background { if isOn { Capsule().gem() } }
                         .contentShape(.capsule)
                 }
@@ -32,5 +34,7 @@ struct IconToggle<Option: IconToggleOption>: View {
         .padding(4)
         .liquidGlass(in: .capsule, interactive: true)
         .animation(.snappy(duration: 0.2), value: selection)
+        // It sits in the toolbar, so it grows with text only up to the largest standard size.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }

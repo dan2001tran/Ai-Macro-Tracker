@@ -15,7 +15,6 @@ struct HistoryView: View {
     @State private var history: DaysResponse?
     @State private var error: String?
     @State private var from = DayKey.shifted(DayKey.string(.now), by: -59)
-    @State private var reachedStart = false
     @State private var month = Date.now
     @State private var selected: String?
 
@@ -59,7 +58,9 @@ struct HistoryView: View {
     @ViewBuilder
     private func list(_ history: DaysResponse) -> some View {
         let past = history.days.filter { $0.date < today }
-        if past.isEmpty {
+        // Older days exist when the earliest logged day is before the loaded range, even after an empty stretch.
+        let hasEarlier = history.first.map { $0 < from } ?? false
+        if past.isEmpty && !hasEarlier {
             ContentUnavailableView("No earlier days", systemImage: "calendar",
                                    description: Text("Days you log show up here once they're over."))
         }
@@ -69,7 +70,7 @@ struct HistoryView: View {
                 ForEach(group.days) { day in dayCard(day, targets: history.targets) }
             }
         }
-        if !reachedStart && !past.isEmpty {
+        if hasEarlier {
             FormButton("Show Earlier Days") { Task { await extend() } }
         }
     }
@@ -185,9 +186,7 @@ struct HistoryView: View {
     }
 
     private func extend() async {
-        let before = history?.days.count ?? 0
         from = DayKey.shifted(from, by: -60)
         await load()
-        if (history?.days.count ?? 0) == before { reachedStart = true }
     }
 }

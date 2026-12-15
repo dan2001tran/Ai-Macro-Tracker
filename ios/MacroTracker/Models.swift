@@ -49,6 +49,8 @@ struct DaySummary: Codable, Identifiable, Equatable, Sendable {
 struct DaysResponse: Codable, Equatable, Sendable {
     var targets: Macros?
     var days: [DaySummary]
+    /// The earliest day anything was logged, in or out of range; nil when nothing has been logged.
+    var first: String?
 }
 
 struct SavedFood: Codable, Identifiable, Equatable, Sendable {

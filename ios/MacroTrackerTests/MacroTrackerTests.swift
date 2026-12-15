@@ -76,14 +76,16 @@ import Testing
 @Test func decodesDaysPayloadFromServer() throws {
     let json = """
     {"targets":{"kcal":2300,"protein_g":180,"carbs_g":240,"fat_g":75},
-     "days":[{"date":"2026-02-03","count":2,"totals":{"kcal":500,"protein_g":10,"carbs_g":112.5,"fat_g":1.3}}]}
+     "days":[{"date":"2026-02-03","count":2,"totals":{"kcal":500,"protein_g":10,"carbs_g":112.5,"fat_g":1.3}}],
+     "first":"2025-11-20"}
     """
     let response = try JSONDecoder().decode(DaysResponse.self, from: Data(json.utf8))
     #expect(response.targets?.kcal == 2300)
     #expect(response.days.first?.id == "2026-02-03")
     #expect(response.days.first?.totals.carbs_g == 112.5)
+    #expect(response.first == "2025-11-20")
     let none = try JSONDecoder().decode(DaysResponse.self, from: Data(#"{"targets":null,"days":[]}"#.utf8))
-    #expect(none.targets == nil && none.days.isEmpty)
+    #expect(none.targets == nil && none.days.isEmpty && none.first == nil)
 }
 
 @Test func dayKeysShiftAndName() {

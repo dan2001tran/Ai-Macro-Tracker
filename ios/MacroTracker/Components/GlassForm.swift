@@ -1,0 +1,95 @@
+import SwiftUI
+
+/// A form screen: scrolling glass sections over the glow. Use in place of `Form` so every form
+/// shares one ground, spacing and keyboard behavior.
+struct GlassForm<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 22) { content }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(GlowBackground())
+    }
+}
+
+/// One glass card of rows, with an optional caption above and note below. Each child view is a
+/// row; hairlines go between rows on their own.
+struct FormSection<Content: View>: View {
+    var header: String?
+    var footer: Text?
+    @ViewBuilder var content: Content
+
+    init(_ header: String? = nil, footer: Text? = nil, @ViewBuilder content: () -> Content) {
+        self.header = header
+        self.footer = footer
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let header {
+                Text(header)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 16)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Group(subviews: content) { rows in
+                VStack(spacing: 0) {
+                    ForEach(rows) { row in
+                        row
+                        if row.id != rows.last?.id { Divider().padding(.leading, 16) }
+                    }
+                }
+            }
+            .glassCard()
+            if let footer {
+                footer
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 16)
+            }
+        }
+    }
+}
+
+/// A full-width action row inside a `FormSection`, such as Delete.
+struct FormButton: View {
+    var title: String
+    var role: ButtonRole?
+    var action: () -> Void
+
+    init(_ title: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
+        self.title = title
+        self.role = role
+        self.action = action
+    }
+
+    var body: some View {
+        Button(role: role, action: action) {
+            Text(title)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(role == .destructive ? Color.red : Theme.accent)
+    }
+}
+
+/// A row of red text for a failed save or load.
+struct FormError: View {
+    var message: String
+
+    var body: some View {
+        Text(message)
+            .font(.subheadline)
+            .foregroundStyle(.red)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+    }
+}

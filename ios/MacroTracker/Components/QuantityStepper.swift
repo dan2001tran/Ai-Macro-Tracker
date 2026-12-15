@@ -27,7 +27,10 @@ struct QuantityStepper: View {
                         .focused($focused)
                         .accessibilityLabel(label)
                 }
-                .frame(width: boxWidth)
+                // At accessibility sizes the row has its own line, so the box takes the room the
+                // buttons leave instead of a scaled width that would push them off screen.
+                .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : boxWidth)
+                .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil)
                 Button("More \(label.lowercased())", systemImage: "plus") { value = (value ?? 0) + step }
             }
             .labelStyle(.iconOnly)

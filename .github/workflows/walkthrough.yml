@@ -114,18 +114,11 @@ jobs:
       # Also commit the video to the branch that ran, like ios.yml does with screenshots, so it
       # can be fetched with git and linked from the README. [skip ci] keeps this from looping.
       - name: Commit the video
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         working-directory: .
         run: |
           mkdir -p docs
           cp walkthrough/walkthrough.mp4 docs/walkthrough.mp4
-          git add docs/walkthrough.mp4
-          git -c user.name=github-actions -c user.email=github-actions@github.com \
-            commit -m "Update walkthrough video [skip ci]"
-          for i in 1 2 3; do
-            git pull --rebase -q origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && break
-            sleep 5
-          done
+          .github/scripts/push-ci-output.sh "Update walkthrough video [skip ci]" docs/walkthrough.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: walkthrough

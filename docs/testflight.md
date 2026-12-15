@@ -69,6 +69,9 @@ in TestFlight as an update.
 build number is the GitHub Actions run number, so each upload is unique with no
 commit needed. Bump `MARKETING_VERSION` when it feels like a new release.
 
+Until all four secrets are set, the TestFlight run passes with an "upload skipped"
+notice naming the missing ones, and nothing is built.
+
 ## When it fails
 
 Download the `xcodebuild-logs` artifact from the failed run, or ask Claude to

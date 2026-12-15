@@ -42,4 +42,28 @@ the workflow that maintains them. In every session that changes code:
 - Label it `status: in progress` when you begin. If you are waiting on the
   user, label it `status: blocked` and leave a comment saying what you need.
 - Put `Refs #<n>` in commit messages and `Closes #<n>` in the pull request
-  body. The workflow handles review and done from there.
+  body, as its first line: the workflow links the first issue number it
+  finds. The workflow handles review and done from there.
+
+## Notion board and wiki
+
+Dan follows the work on the Notion
+[Macro Tracker Board](https://app.notion.com/p/4374b7480bf5812187ebc46b33901e1d).
+Keep it current alongside the GitHub issue, using the Notion tools.
+
+- **Tickets** (data source `collection://4374b748-0bf5-8125-a5ac-000bd984892e`):
+  one card per GitHub issue or PR. Find the card by its GitHub issue link, or
+  make one. Fill Ticket, Description, GitHub issue, Pull request, Agent
+  (`Branch <branch name>`), Type (Feature, Bug, Infra, Docs) and Last update.
+- **Status:** Backlog, In progress, In review, Needs Dan, Blocked, Done. An open
+  issue with no status label is Backlog; `status: in progress`,
+  `status: in review` and `status: blocked` map to In progress, In review and
+  Blocked; a closed issue or merged PR is Done. Use Needs Dan when the next
+  step is Dan's. Move the card on every status change and rewrite Last update
+  as one line.
+- **Wiki** (data source `collection://4374b748-0bf5-8136-ab0b-000b80252de9`):
+  search it before starting work. When you learn something the next agent
+  needs (a decision, setup step, gotcha, how a part works), add or update one
+  short page with Category, Summary, Tags and the related ticket link.
+- If the session has no Notion tools, say so in the pull request or report
+  rather than skipping this silently.

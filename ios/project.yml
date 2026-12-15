@@ -11,6 +11,9 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     DEVELOPMENT_TEAM: ""
+    MARKETING_VERSION: "0.1.0"
+    # TestFlight builds override this with the GitHub Actions run number.
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   MacroTracker:
     type: application
@@ -20,6 +23,8 @@ targets:
       path: MacroTracker/Info.plist
       properties:
         CFBundleDisplayName: Macros
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
@@ -31,6 +36,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: false
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   MacroTrackerTests:
     type: bundle.unit-test
     platform: iOS

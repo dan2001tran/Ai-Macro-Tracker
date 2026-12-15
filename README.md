@@ -39,7 +39,7 @@ Dark mode: [Today](docs/screenshots/dark/1-today.png), [Foods](docs/screenshots/
    D1 database and set an `AUTH_TOKEN`. Takes about five minutes and runs on the free tier.
 2. **Connect Claude**: add `https://<worker>/mcp/<token>` as a custom connector in claude.ai.
    It shows up in the Claude iPhone app too.
-3. **App, no Mac needed**: GitHub Actions uploads every push to TestFlight; one-time Apple
+3. **App, no Mac needed**: GitHub Actions uploads every push to `main` to TestFlight; one-time Apple
    and GitHub setup is in [`docs/testflight.md`](docs/testflight.md). Install from the
    TestFlight app and enter the Worker URL and token in the first screen.
 4. **App, from a Mac**: `brew install xcodegen`, then in `ios/` run `xcodegen generate` and

@@ -106,7 +106,7 @@ struct SummaryView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(left >= 0 ? "\(left.kcalText) kcal left" : "\((-left).kcalText) kcal over")
                     .font(.title.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(left >= 0 ? .primary : .red)
+                    .foregroundStyle(left >= 0 ? Color.primary : Color.red)
                 Text("\(totals.kcal.kcalText) of \(targets.kcal.kcalText) eaten")
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)

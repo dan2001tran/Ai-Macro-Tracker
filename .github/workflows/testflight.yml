@@ -15,7 +15,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Until the App Store Connect secrets exist (docs/testflight.md), skip the upload with a
+  # notice instead of failing every push to main. Fails if only some of the four are set.
+  # Runs on Linux so the check costs no macOS time.
+  secrets:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          missing=()
+          for name in APPLE_TEAM_ID APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_PRIVATE_KEY; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -eq 0 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ ${#missing[@]} -eq 4 ]; then
+            echo "::notice title=TestFlight upload skipped::No App Store Connect secrets are set yet. See docs/testflight.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            # Some set, some not: a half-finished or misnamed setup should fail, not pass silently.
+            echo "::error title=TestFlight setup incomplete::Missing secrets: ${missing[*]}. See docs/testflight.md."
+            exit 1
+          fi
+
   upload:
+    needs: secrets
+    if: needs.secrets.outputs.ready == 'true'
     runs-on: macos-26
     timeout-minutes: 45
     defaults:

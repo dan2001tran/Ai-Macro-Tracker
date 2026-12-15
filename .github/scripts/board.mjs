@@ -168,6 +168,10 @@ async function syncProject(issue) {
 async function onPush() {
   const branch = event.ref.replace("refs/heads/", "");
   if (event.deleted) return;
+  if (branch === event.repository?.default_branch) {
+    console.log("push to the default branch; nothing to track");
+    return;
+  }
   const commits = event.commits || [];
   const messages = commits.map((c) => c.message).join("\n");
   let issue = (await issueFromText(messages)) || (await issueForBranch(branch));

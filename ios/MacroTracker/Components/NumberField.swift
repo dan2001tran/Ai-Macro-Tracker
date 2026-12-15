@@ -24,22 +24,20 @@ struct NumberField: View {
     }
 }
 
-/// One figure to enter: label, a large mono number and its unit on one baseline.
+/// One figure to enter in an `InputBox`: a mono number and its unit on one baseline.
 struct NumberTile: View {
     var label: String
     @Binding var value: Double?
     var unit: String
+    var font: Font = .system(.title2, design: .monospaced, weight: .medium)
+    var inset: CGFloat = 16
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label)
-                .font(.footnote)
-                .foregroundStyle(focused ? Theme.accent : .secondary)
-                .accessibilityHidden(true)
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
+        InputBox(label: label, focused: focused, corner: 18, inset: inset, minHeight: 58, onTap: { focused = true }) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 NumberField(value: $value)
-                    .font(.system(.title2, design: .monospaced, weight: .medium))
+                    .font(font)
                     .focused($focused)
                     .accessibilityLabel(label)
                 Text(unit)
@@ -48,15 +46,11 @@ struct NumberTile: View {
                     .fixedSize()
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .onTapGesture { focused = true }
     }
 }
 
-/// Calories and protein over carbs and fat, as a 2×2 grid of `NumberTile`s with hairlines,
-/// matching the Today panel. Stacks into one column at accessibility text sizes.
+/// Calories in one large tile with protein, carbs and fat in a row under it. The three stack at
+/// accessibility text sizes.
 struct MacroInputs: View {
     @Binding var kcal: Double?
     @Binding var protein: Double?
@@ -65,27 +59,21 @@ struct MacroInputs: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let tiles = [
-            NumberTile(label: "Calories", value: $kcal, unit: "kcal"),
-            NumberTile(label: "Protein", value: $protein, unit: "g"),
-            NumberTile(label: "Carbs", value: $carbs, unit: "g"),
-            NumberTile(label: "Fat", value: $fat, unit: "g"),
-        ]
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(spacing: 0) {
-                ForEach(tiles.indices, id: \.self) { i in
-                    tiles[i]
-                    if i < tiles.count - 1 { Divider() }
-                }
-            }
-        } else {
-            VStack(spacing: 0) {
-                HStack(spacing: 0) { tiles[0]; Divider(); tiles[1] }
-                    .fixedSize(horizontal: false, vertical: true)
-                Divider()
-                HStack(spacing: 0) { tiles[2]; Divider(); tiles[3] }
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 12) {
+            NumberTile(label: "Calories", value: $kcal, unit: "kcal",
+                       font: .system(.largeTitle, design: .monospaced, weight: .medium), inset: 18)
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+            layout {
+                small("Protein", $protein)
+                small("Carbs", $carbs)
+                small("Fat", $fat)
             }
         }
+    }
+
+    private func small(_ label: String, _ value: Binding<Double?>) -> some View {
+        NumberTile(label: label, value: value, unit: "g",
+                   font: .system(.title3, design: .monospaced, weight: .medium), inset: 12)
     }
 }

@@ -55,7 +55,7 @@ thighs, Greek yogurt against 2300 kcal / 180 P / 240 C / 75 F targets. No real l
 
 - The glance wins: calories and protein remaining readable before the eye settles.
 - Numbers are the content; chrome recedes.
-- Editing is rare, so forms stay plain and native.
+- Editing is rare, so every field has to show that it can be tapped without relying on habits from other apps.
 - Nothing the owner logged is ever lost silently.
 
 ## Accessibility & Inclusion

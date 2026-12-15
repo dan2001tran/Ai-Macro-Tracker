@@ -35,7 +35,7 @@ A single-row `targets` table holds daily goals.
 ## Reusable components
 
 Shared UI lives in `ios/MacroTracker/Components/`: the theme (`Theme.swift`) and
-primitives such as `GlassForm`, `FormSection`, `TextInputRow`, `NumberTile`,
+primitives such as `GlassForm`, `FormSection`, `InputBox`, `TextInput`, `NumberTile`,
 `MacroInputs` and `QuantityStepper`. Build screens from them instead of one-off
 UI. When a piece of UI could be used twice, make it a component there first and
 use it everywhere, so changing one primitive changes every screen. Give each

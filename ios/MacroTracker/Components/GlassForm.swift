@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// A form screen: scrolling glass sections over the glow. Use in place of `Form` so every form
+/// A form screen: scrolling input boxes and glass sections over the glow. Use in place of `Form` so every form
 /// shares one ground, spacing and keyboard behavior.
 struct GlassForm<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 22) { content }
+            VStack(spacing: 16) { content }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
         }
@@ -31,13 +31,7 @@ struct FormSection<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let header {
-                Text(header)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 16)
-                    .accessibilityAddTraits(.isHeader)
-            }
+            if let header { SectionCaption(text: header).padding(.horizontal, 16) }
             Group(subviews: content) { rows in
                 VStack(spacing: 0) {
                     ForEach(rows) { row in
@@ -57,7 +51,52 @@ struct FormSection<Content: View>: View {
     }
 }
 
-/// A full-width action row inside a `FormSection`, such as Delete.
+/// A caption over loose input boxes, with no card behind them, such as "Per serving".
+struct FieldGroup<Content: View>: View {
+    var header: String
+    @ViewBuilder var content: Content
+
+    init(_ header: String, @ViewBuilder content: () -> Content) {
+        self.header = header
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionCaption(text: header).padding(.horizontal, 4)
+            content
+        }
+    }
+}
+
+/// The small grey caption over a section.
+private struct SectionCaption: View {
+    var text: String
+
+    var body: some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// One quiet line of guidance on a form, such as "Tap a box to change it."
+struct FormHint: View {
+    var text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+    }
+}
+
+/// A full-width glass button, such as Delete Entry. Destructive buttons get red text.
 struct FormButton: View {
     var title: String
     var role: ButtonRole?
@@ -72,16 +111,17 @@ struct FormButton: View {
     var body: some View {
         Button(role: role, action: action) {
             Text(title)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .contentShape(Rectangle())
+                .fontWeight(.medium)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .foregroundStyle(role == .destructive ? Color.red : Theme.accent)
+        .glassEffect(.regular.interactive(), in: .capsule)
     }
 }
 
-/// A row of red text for a failed save or load.
+/// Red text for a failed save or load.
 struct FormError: View {
     var message: String
 
@@ -90,6 +130,6 @@ struct FormError: View {
             .font(.subheadline)
             .foregroundStyle(.red)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
+            .padding(.horizontal, 4)
     }
 }

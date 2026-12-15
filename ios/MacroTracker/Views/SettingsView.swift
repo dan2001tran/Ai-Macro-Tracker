@@ -103,24 +103,15 @@ struct TargetsView: View {
     @State private var saving = false
 
     var body: some View {
-        Form {
-            Section {
-                field("Calories", $kcal, unit: "kcal")
-                field("Protein", $protein, unit: "g")
-                field("Carbs", $carbs, unit: "g")
-                field("Fat", $fat, unit: "g")
-            } footer: {
-                if let kcal, let protein, let carbs, let fat, kcal > 0 {
-                    let fromMacros = protein * 4 + carbs * 4 + fat * 9
-                    Text("Macros add up to \(fromMacros.kcalText) kcal.")
-                }
+        GlassForm {
+            FormHint("Tap a box to change it.")
+            MacroInputs(kcal: $kcal, protein: $protein, carbs: $carbs, fat: $fat)
+            if let kcal, let protein, let carbs, let fat, kcal > 0 {
+                let fromMacros = protein * 4 + carbs * 4 + fat * 9
+                FormHint("Macros add up to \(fromMacros.kcalText) kcal.")
             }
-            if let error {
-                Section { Text(error).foregroundStyle(.red) }
-            }
+            if let error { FormError(message: error) }
         }
-        .scrollContentBackground(.hidden)
-        .background(GlowBackground())
         .navigationTitle("Daily Targets")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -131,17 +122,6 @@ struct TargetsView: View {
         .onAppear {
             guard let t = model.day?.targets else { return }
             kcal = t.kcal; protein = t.protein_g; carbs = t.carbs_g; fat = t.fat_g
-        }
-    }
-
-    private func field(_ label: String, _ value: Binding<Double?>, unit: String) -> some View {
-        LabeledContent(label) {
-            HStack(spacing: 4) {
-                TextField("0", value: value, format: .number)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                Text(unit).foregroundStyle(.secondary)
-            }
         }
     }
 

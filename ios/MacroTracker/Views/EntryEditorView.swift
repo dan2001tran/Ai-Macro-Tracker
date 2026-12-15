@@ -20,7 +20,7 @@ struct EntryEditorView: View {
 
     @State private var name = ""
     @State private var serving = ""
-    @State private var quantity = 1.0
+    @State private var quantity: Double? = 1
     @State private var kcal: Double?
     @State private var protein: Double?
     @State private var carbs: Double?
@@ -31,53 +31,40 @@ struct EntryEditorView: View {
     @State private var confirmingDelete = false
 
     private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty && quantity > 0 && kcal != nil && protein != nil && carbs != nil && fat != nil
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && (quantity ?? 0) > 0 && kcal != nil && protein != nil && carbs != nil && fat != nil
     }
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("Food", text: $name)
-                    TextField("Serving, e.g. 1 sandwich (~250g)", text: $serving)
-                    LabeledContent("Servings") {
-                        TextField("1", value: $quantity, format: .number)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                    }
+            GlassForm {
+                FormHint(isEdit ? "Tap a box to change it." : "Tap a box to type in it.")
+                VStack(spacing: 12) {
+                    TextInput(label: "Food", text: $name, prompt: "e.g. Greek yogurt", font: .title3.weight(.semibold))
+                    TextInput(label: "Serving", text: $serving, prompt: "e.g. 1 sandwich (~250g)")
                 }
-                Section("Per serving") {
-                    macroField("Calories", $kcal, unit: "kcal")
-                    macroField("Protein", $protein, unit: "g")
-                    macroField("Carbs", $carbs, unit: "g")
-                    macroField("Fat", $fat, unit: "g")
+                FieldGroup("Per serving") {
+                    MacroInputs(kcal: $kcal, protein: $protein, carbs: $carbs, fat: $fat)
                 }
-                if quantity != 1, let kcal, let protein, let carbs, let fat {
-                    Section("Eaten (\(quantity.macroText) servings)") {
-                        Text("\((kcal * quantity).kcalText) kcal  ·  \((protein * quantity).macroText)P  \((carbs * quantity).macroText)C  \((fat * quantity).macroText)F")
-                            .monospacedDigit()
+                VStack(alignment: .leading, spacing: 8) {
+                    QuantityStepper(label: "Servings", value: $quantity)
+                    if let quantity, quantity != 1, let kcal, let protein, let carbs, let fat {
+                        Text("Eaten · \((kcal * quantity).kcalText) kcal · \((protein * quantity).macroText)P \((carbs * quantity).macroText)C \((fat * quantity).macroText)F")
+                            .font(.footnote.monospaced())
                             .foregroundStyle(.secondary)
+                            .padding(.horizontal, 4)
                     }
                 }
-                Section("Note") {
-                    TextField("Optional", text: $note, axis: .vertical)
-                }
+                TextInput(label: "Note", text: $note, prompt: "Optional", axis: .vertical)
                 if case .edit(let e) = mode {
-                    Section {
-                        Button("Delete Entry", role: .destructive) { confirmingDelete = true }
-                            .disabled(saving)
-                            .confirmationDialog("Delete this entry?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                                Button("Delete", role: .destructive) { Task { await delete(e.id) } }
-                                Button("Cancel", role: .cancel) {}
-                            }
-                    }
+                    FormButton("Delete Entry", role: .destructive) { confirmingDelete = true }
+                        .disabled(saving)
+                        .confirmationDialog("Delete this entry?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                            Button("Delete", role: .destructive) { Task { await delete(e.id) } }
+                            Button("Cancel", role: .cancel) {}
+                        }
                 }
-                if let error {
-                    Section { Text(error).foregroundStyle(.red) }
-                }
+                if let error { FormError(message: error) }
             }
-            .scrollContentBackground(.hidden)
-            .background(GlowBackground())
             .navigationTitle(isEdit ? "Edit Entry" : "Add Food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -94,17 +81,6 @@ struct EntryEditorView: View {
 
     private var isEdit: Bool { if case .edit = mode { true } else { false } }
 
-    private func macroField(_ label: String, _ value: Binding<Double?>, unit: String) -> some View {
-        LabeledContent(label) {
-            HStack(spacing: 4) {
-                TextField("0", value: value, format: .number)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                Text(unit).foregroundStyle(.secondary)
-            }
-        }
-    }
-
     private func populate() {
         switch mode {
         case .add(_, let food?):
@@ -120,7 +96,7 @@ struct EntryEditorView: View {
     }
 
     private func save() async {
-        guard let kcal, let protein, let carbs, let fat else { return }
+        guard let quantity, let kcal, let protein, let carbs, let fat else { return }
         saving = true
         defer { saving = false }
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)

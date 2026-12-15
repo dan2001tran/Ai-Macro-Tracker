@@ -8,8 +8,45 @@ enum Theme {
 }
 
 extension View {
+    /// The app's one glass surface: Liquid Glass with depth, so it reads as a raised pane rather than a
+    /// flat fill. A bright top edge, a faint accent shade along the bottom, and a close and a far
+    /// shadow. Every card, input box and glass button uses this, so changing it here changes them all.
+    func liquidGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
+        glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+            .overlay {
+                shape
+                    .fill(LinearGradient(colors: [.clear, Theme.accent.opacity(0.08)],
+                                         startPoint: UnitPoint(x: 0.5, y: 0.55), endPoint: .bottom))
+                    .allowsHitTesting(false)
+            }
+            .overlay {
+                shape
+                    .stroke(LinearGradient(colors: [.white.opacity(0.8), .white.opacity(0.1)],
+                                           startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+            .shadow(color: .black.opacity(0.06), radius: 3, y: 2)
+            .shadow(color: Theme.accent.opacity(0.18), radius: 18, y: 12)
+    }
+
+    /// A glass card in the standard corner radius.
     func glassCard() -> some View {
-        glassEffect(.regular, in: .rect(cornerRadius: Theme.corner))
+        liquidGlass(in: .rect(cornerRadius: Theme.corner))
+    }
+}
+
+extension Shape {
+    /// A raised accent fill for whatever is selected or primary (a toggle's chosen side, the chosen
+    /// calendar day): lighter at the top, with a highlight edge and an accent shadow.
+    func gem() -> some View {
+        fill(LinearGradient(colors: [Theme.accent.mix(with: .white, by: 0.22), Theme.accent,
+                                     Theme.accent.mix(with: .black, by: 0.15)],
+                            startPoint: .top, endPoint: .bottom))
+            .overlay {
+                self.stroke(LinearGradient(colors: [.white.opacity(0.55), .clear], startPoint: .top, endPoint: .center),
+                       lineWidth: 1)
+            }
+            .shadow(color: Theme.accent.opacity(0.4), radius: 5, y: 3)
     }
 }
 
@@ -24,20 +61,22 @@ struct GlowBackground: View {
     }
 }
 
-/// A thin track with the accent filled to `fraction`.
+/// A thin sunken track with a raised accent bar filled to `fraction`.
 struct AccentLine: View {
     var fraction: Double
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary)
-                Capsule().fill(Theme.accent)
+                Capsule().fill(.quaternary.shadow(.inner(color: .black.opacity(0.18), radius: 1, y: 1)))
+                Capsule()
+                    .fill(LinearGradient(colors: [Theme.accent.mix(with: .white, by: 0.25), Theme.accent],
+                                         startPoint: .top, endPoint: .bottom))
                     .frame(width: geo.size.width * min(max(fraction, 0), 1))
-                    .shadow(color: Theme.accent.opacity(0.6), radius: 5, y: 1)
+                    .shadow(color: Theme.accent.opacity(0.5), radius: 3, y: 1)
             }
         }
-        .frame(height: 3)
+        .frame(height: 4)
     }
 }
 

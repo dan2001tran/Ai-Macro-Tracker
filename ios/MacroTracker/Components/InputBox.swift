@@ -34,7 +34,7 @@ struct InputBox<Field: View>: View {
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
             .contentShape(.rect(cornerRadius: corner))
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: corner))
+            .liquidGlass(in: .rect(cornerRadius: corner), interactive: true)
             .overlay {
                 RoundedRectangle(cornerRadius: corner)
                     .strokeBorder(Theme.accent, lineWidth: 1.5)

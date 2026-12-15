@@ -92,10 +92,10 @@ struct ConnectorSection: View {
     }
 }
 
+/// Daily goals. Calories aren't typed: they're worked out from protein, carbs and fat (4, 4 and 9 kcal a gram).
 struct TargetsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var kcal: Double?
     @State private var protein: Double?
     @State private var carbs: Double?
     @State private var fat: Double?
@@ -104,31 +104,28 @@ struct TargetsView: View {
 
     var body: some View {
         GlassForm {
-            FormHint("Tap a box to change it.")
-            MacroInputs(kcal: $kcal, protein: $protein, carbs: $carbs, fat: $fat)
-            if let kcal, let protein, let carbs, let fat, kcal > 0 {
-                let fromMacros = protein * 4 + carbs * 4 + fat * 9
-                FormHint("Macros add up to \(fromMacros.kcalText) kcal.")
-            }
+            FormHint("Tap protein, carbs or fat to change them. Calories follow.")
+            MacroInputs(protein: $protein, carbs: $carbs, fat: $fat)
             if let error { FormError(message: error) }
         }
         .navigationTitle("Daily Targets")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") { Task { await save() } }
-                    .disabled(saving || kcal == nil || protein == nil || carbs == nil || fat == nil)
+                    .disabled(saving || protein == nil || carbs == nil || fat == nil)
             }
         }
         .onAppear {
             guard let t = model.day?.targets else { return }
-            kcal = t.kcal; protein = t.protein_g; carbs = t.carbs_g; fat = t.fat_g
+            protein = t.protein_g; carbs = t.carbs_g; fat = t.fat_g
         }
     }
 
     private func save() async {
-        guard let kcal, let protein, let carbs, let fat else { return }
+        guard let protein, let carbs, let fat else { return }
         saving = true
         defer { saving = false }
+        let kcal = Macros.kcal(protein: protein, carbs: carbs, fat: fat)
         error = await model.perform { api in
             _ = try await api.setTargets(Macros(kcal: kcal, protein_g: protein, carbs_g: carbs, fat_g: fat))
         }

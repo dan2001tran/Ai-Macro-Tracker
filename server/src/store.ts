@@ -34,7 +34,15 @@ export const updateEntryShape = {
   note: z.string().trim().max(500).nullable().optional(),
   date: dateSchema.optional(),
 };
-export const targetsShape = macroShape;
+// Daily goals. Calories are not set on their own: they are worked out from the macros, so the
+// two can't disagree. kcal is still accepted (and ignored) so older app builds keep working.
+export const targetsShape = {
+  kcal: z.number().optional().describe("Ignored: daily calories are worked out from the macros (protein and carbs 4 kcal/g, fat 9 kcal/g)"),
+  protein_g: grams.describe("Daily protein goal in grams"),
+  carbs_g: grams.describe("Daily carbohydrate goal in grams"),
+  fat_g: grams.describe("Daily fat goal in grams"),
+};
+export type TargetsInput = { kcal?: number; protein_g: number; carbs_g: number; fat_g: number };
 
 export type Entry = {
   id: number;
@@ -60,6 +68,10 @@ export function todayIn(timeZone: string): string {
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Calories in grams of protein, carbs and fat: 4, 4 and 9 kcal a gram. */
+export const kcalFromMacros = (m: { protein_g: number; carbs_g: number; fat_g: number }) =>
+  round1(m.protein_g * 4 + m.carbs_g * 4 + m.fat_g * 9);
 
 export function totals(entries: Entry[]): Macros {
   const t = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
@@ -129,10 +141,12 @@ export class Store {
 
   async getTargets(): Promise<Macros | null> {
     const t = await this.db.prepare("SELECT kcal, protein_g, carbs_g, fat_g FROM targets WHERE id = 1").first<Macros>();
-    return t ?? null;
+    // A row saved before calories were derived may disagree with its macros; the macros win.
+    return t ? { ...t, kcal: kcalFromMacros(t) } : null;
   }
 
-  async setTargets(t: Macros): Promise<Macros> {
+  async setTargets(input: TargetsInput): Promise<Macros> {
+    const t: Macros = { protein_g: input.protein_g, carbs_g: input.carbs_g, fat_g: input.fat_g, kcal: kcalFromMacros(input) };
     await this.db
       .prepare(
         `INSERT INTO targets (id, kcal, protein_g, carbs_g, fat_g) VALUES (1, ?, ?, ?, ?)

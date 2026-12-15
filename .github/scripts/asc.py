@@ -106,11 +106,26 @@ def wait_for_build(bundle_id, number, wait):
         time.sleep(20)
 
 
-if __name__ == "__main__":
-    cmd, bundle = sys.argv[1], sys.argv[2]
-    if cmd == "app":
-        check_app(bundle)
-    elif cmd == "build":
-        wait_for_build(bundle, sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 300)
-    else:
+def main():
+    if len(sys.argv) < 3 or sys.argv[1] not in ("app", "build"):
         sys.exit(__doc__)
+    cmd, bundle = sys.argv[1], sys.argv[2]
+    try:
+        if cmd == "app":
+            check_app(bundle)
+        else:
+            wait_for_build(bundle, sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 300)
+    except KeyError as e:
+        fail(f"{e.args[0]} isn't set.")
+    except subprocess.CalledProcessError:
+        fail("openssl couldn't sign the API token with the key file.")
+    except urllib.error.HTTPError as e:
+        fail(f"The App Store Connect API answered {e.code} {e.reason}.")
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        fail(f"Couldn't reach the App Store Connect API ({e}).")
+    except (ValueError, IndexError):
+        fail("The App Store Connect API sent a reply this script doesn't understand.")
+
+
+if __name__ == "__main__":
+    main()

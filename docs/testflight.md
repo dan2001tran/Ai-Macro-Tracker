@@ -27,14 +27,20 @@ Copy your **Team ID** from Membership details (10 characters, like `A1B2C3D4E5`)
 3. Download the `.p8` file. Apple allows the download **once**.
 4. Copy the key's **Key ID** and the page's **Issuer ID**.
 
-## 3. App record
+## 3. Bundle ID and app record
 
-1. <https://appstoreconnect.apple.com/apps> → **+** → **New App**.
-2. Platform iOS. Name must be unique on the App Store; `AI Macro Tracker` with a
-   suffix if needed. Primary language English. SKU anything, e.g. `macros`.
-3. Bundle ID: choose **Register a new bundle ID** and enter exactly
-   `com.dantran.macrotracker`. It must match `PRODUCT_BUNDLE_IDENTIFIER` in
-   `ios/project.yml`; change both or neither.
+Register the bundle ID first; the New App form only lists registered ones.
+
+1. <https://developer.apple.com/account/resources/identifiers/list> → **+** →
+   **App IDs** → **App**. Description `Macros`, **Explicit** bundle ID exactly
+   `com.dantran.macrotracker`, no capabilities → **Register**. It must match
+   `PRODUCT_BUNDLE_IDENTIFIER` in `ios/project.yml`; change both or neither.
+2. <https://appstoreconnect.apple.com/apps> → **+** → **New App**.
+3. Platform iOS. Name must be unique on the App Store; `AI Macro Tracker` with a
+   suffix if needed. Primary language English. Bundle ID: the one from step 1.
+   SKU anything, e.g. `macros`.
+
+The App Store Connect API can't create app records, so this step stays manual.
 
 ## 4. GitHub secrets
 
@@ -53,8 +59,8 @@ Repository → **Settings** → **Secrets and variables** → **Actions** →
 Actions tab → **TestFlight** → **Run workflow**. A quick Linux check runs first
 and stops with a plain message if App Store Connect has no app for the bundle ID
 (step 3) or rejects the key. The first full run takes 10 to 15
-minutes: Homebrew, then Xcode registers the bundle ID and creates the
-certificate and profile. Later runs are a few minutes.
+minutes: Homebrew, then Xcode creates the distribution certificate and
+profile for the bundle ID from step 3. Later runs are a few minutes.
 
 Meanwhile in App Store Connect open the app → **TestFlight** → **Internal
 Testing** → **+**. Name the group, leave **Enable automatic distribution** on,

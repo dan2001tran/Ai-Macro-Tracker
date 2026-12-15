@@ -10,6 +10,7 @@ import base64
 import binascii
 import os
 import re
+import subprocess
 import sys
 
 
@@ -76,5 +77,11 @@ os.makedirs(os.path.dirname(path), exist_ok=True)
 fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 with os.fdopen(fd, "w") as f:
     f.write(pem)
+
+# A cut-off key can still decode and start like one; let openssl parse it for real.
+check = subprocess.run(["openssl", "pkey", "-in", path, "-noout"], capture_output=True)
+if check.returncode != 0:
+    os.remove(path)
+    fail("looks like a key but openssl can't read it, so it is probably cut off or edited")
 
 print("Wrote the API key file" + (f" ({', '.join(fixes)})" if fixes else "") + ".")

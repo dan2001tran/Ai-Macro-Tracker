@@ -50,6 +50,10 @@ final class ScreenshotTests: XCTestCase {
         app.tabBars.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         save(app, "4-settings", in: dir)
+
+        app.buttons["Daily targets"].tap()
+        XCTAssertTrue(app.navigationBars["Daily Targets"].waitForExistence(timeout: 5))
+        save(app, "4b-daily-targets", in: dir)
     }
 
     private func save(_ app: XCUIApplication, _ name: String, in dir: String) {

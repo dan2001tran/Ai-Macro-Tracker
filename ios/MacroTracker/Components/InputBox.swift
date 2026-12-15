@@ -14,13 +14,7 @@ struct InputBox<Field: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let label {
-                Text(label)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(focused ? Theme.accent : .secondary)
-                    .padding(.horizontal, 4)
-                    .accessibilityHidden(true)
-            }
+            if let label { FieldLabel(text: label, focused: focused) }
             HStack(spacing: 8) {
                 field
                 if pencil {
@@ -43,5 +37,19 @@ struct InputBox<Field: View>: View {
             .onTapGesture(perform: onTap)
         }
         .animation(.snappy(duration: 0.2), value: focused)
+    }
+}
+
+/// The small label above an input or figure box, accent while its box is being edited.
+struct FieldLabel: View {
+    var text: String
+    var focused = false
+
+    var body: some View {
+        Text(text)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(focused ? Theme.accent : .secondary)
+            .padding(.horizontal, 4)
+            .accessibilityHidden(true)
     }
 }

@@ -32,6 +32,11 @@ import Testing
     #expect(obj["kcal"] as? Double == 450)
 }
 
+@Test func caloriesFromMacros() {
+    #expect(Macros.kcal(protein: 145, carbs: 240, fat: 75) == 2215)
+    #expect(Macros.kcal(protein: 0, carbs: 0, fat: 0) == 0)
+}
+
 @Test func dayKeyRoundTrips() {
     let d = DayKey.date("2026-03-09")!
     #expect(DayKey.string(d) == "2026-03-09")

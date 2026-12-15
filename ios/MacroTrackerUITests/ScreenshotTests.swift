@@ -45,11 +45,37 @@ final class ScreenshotTests: XCTestCase {
 
         app.tabBars.buttons["Foods"].tap()
         XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Most logged"].waitForExistence(timeout: 10), "Foods list did not load")
         save(app, "3-foods", in: dir)
 
         app.tabBars.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         save(app, "4-settings", in: dir)
+
+        // Three days back has nothing logged in the sample data, so Today shows its empty state.
+        app.tabBars.buttons["Today"].tap()
+        for _ in 0..<3 { app.navigationBars.buttons["Previous day"].tap() }
+        XCTAssertTrue(app.staticTexts["Nothing logged yet"].waitForExistence(timeout: 10), "Empty day did not load")
+        save(app, "1b-today-empty", in: dir)
+    }
+
+    /// Today and Foods at a large accessibility text size, to check nothing truncates or overlaps.
+    func testCaptureLargeText() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let dir = env["SCREENSHOT_DIR"], let url = env["SCREENSHOT_SERVER_URL"], let token = env["SCREENSHOT_TOKEN"] else {
+            throw XCTSkip("Set SCREENSHOT_DIR, SCREENSHOT_SERVER_URL and SCREENSHOT_TOKEN to capture screenshots")
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["-serverURL", url, "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launchEnvironment["MACRO_TOKEN"] = token
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Logged"].waitForExistence(timeout: 20), "Today screen did not load from \(url)")
+        save(app, "8-today-large-text", in: dir)
+        app.tabBars.buttons["Foods"].tap()
+        XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Most logged"].waitForExistence(timeout: 10), "Foods list did not load")
+        save(app, "9-foods-large-text", in: dir)
     }
 
     private func save(_ app: XCUIApplication, _ name: String, in dir: String) {

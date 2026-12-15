@@ -21,7 +21,9 @@ struct FoodsView: View {
                     } actions: {
                         Button("Try Again") { Task { await load() } }
                     }
-                } else if loaded && foods.isEmpty {
+                } else if !loaded {
+                    ProgressView()
+                } else if foods.isEmpty {
                     ContentUnavailableView(
                         query.isEmpty ? "No saved foods yet" : "No matches",
                         systemImage: "list.bullet.rectangle",
@@ -29,20 +31,21 @@ struct FoodsView: View {
                     )
                 } else {
                     ScrollView {
-                        VStack(spacing: 0) {
-                            ForEach(foods) { food in
-                                HStack(spacing: 12) {
-                                    Button { editing = .add(date: model.date, prefill: food) } label: { FoodRow(food: food) }
-                                        .buttonStyle(.plain)
-                                    Button("Log \(food.name)", systemImage: "plus") { Task { await log(food) } }
-                                        .labelStyle(.iconOnly)
-                                        .buttonStyle(.glass)
-                                        .padding(.trailing, 18)
+                        VStack(spacing: 10) {
+                            CaptionRow(query.isEmpty ? "Most logged" : "Matches", loose: true) {
+                                Text(foods.count == 1 ? "1 food" : "\(foods.count) foods")
+                            }
+                            FormSection {
+                                ForEach(foods) { food in
+                                    HStack(spacing: 12) {
+                                        Button { editing = .add(date: model.date, prefill: food) } label: { FoodRow(food: food) }
+                                            .buttonStyle(.plain)
+                                        GlassIconButton("Log \(food.name)", systemImage: "plus") { Task { await log(food) } }
+                                            .padding(.trailing, 12)
+                                    }
                                 }
-                                if food.id != foods.last?.id { Divider().padding(.leading, 18) }
                             }
                         }
-                        .glassCard()
                         .padding(.horizontal, 20)
                         .padding(.bottom, 20)
                     }
@@ -99,7 +102,7 @@ struct FoodRow: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.leading, 18)
+        .padding(.leading, 16)
         .padding(.vertical, 11)
         .contentShape(Rectangle())
     }

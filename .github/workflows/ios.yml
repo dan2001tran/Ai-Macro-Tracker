@@ -6,6 +6,9 @@ on:
   pull_request:
     paths: ["ios/**", "server/**", ".github/workflows/ios.yml"]
 
+permissions:
+  contents: write
+
 jobs:
   build-and-test:
     runs-on: macos-latest
@@ -48,16 +51,21 @@ jobs:
           for appearance in light dark; do
             xcrun simctl boot "$UDID" 2>/dev/null || true
             xcrun simctl ui "$UDID" appearance $appearance
-            TEST_RUNNER_SCREENSHOT_DIR="$PWD/screenshots/$appearance" xcodebuild test -quiet \
+            TEST_RUNNER_SCREENSHOT_DIR="$GITHUB_WORKSPACE/docs/screenshots/$appearance" xcodebuild test -quiet \
               -project MacroTracker.xcodeproj \
               -scheme MacroTracker \
               -destination "id=$UDID" \
               CODE_SIGNING_ALLOWED=NO
           done
-          ls -R screenshots
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshots
-          path: ios/screenshots
-          if-no-files-found: ignore
+          ls -R "$GITHUB_WORKSPACE/docs/screenshots"
+      # Commit the screenshots so they show in the README. docs/ is outside this workflow's
+      # path filter and the message carries [skip ci], so this push cannot start another run.
+      - name: Commit screenshots
+        if: github.event_name == 'push'
+        working-directory: .
+        run: |
+          git add docs/screenshots
+          git diff --cached --quiet && exit 0
+          git -c user.name=github-actions -c user.email=github-actions@github.com \
+            commit -m "Update app screenshots [skip ci]"
+          git push origin HEAD:${{ github.ref_name }}

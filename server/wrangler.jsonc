@@ -14,7 +14,7 @@
       "binding": "DB",
       "database_name": "macro-tracker",
       // Replace with the id printed by `npx wrangler d1 create macro-tracker`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "244c1545-550b-4052-8c37-b6987e5f5028",
       "migrations_dir": "migrations"
     }
   ]

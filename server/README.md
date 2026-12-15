@@ -39,6 +39,8 @@ npm run dev
 
 ## Deploy (once)
 
+Deployed at `https://macro-tracker.dan2001tran.workers.dev` (D1 `macro-tracker`, id in `wrangler.jsonc`).
+
 1. `npx wrangler login`
 2. `npx wrangler d1 create macro-tracker` and paste the printed `database_id` into `wrangler.jsonc`.
 3. Set `TIMEZONE` in `wrangler.jsonc` to your IANA zone.

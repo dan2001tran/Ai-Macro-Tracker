@@ -2,6 +2,7 @@ import XCTest
 
 /// Launches the app against a local server (started by CI) and writes PNGs of each screen to
 /// SCREENSHOT_DIR. Not a behavior test: the files are the deliverable, for looking at the design.
+@MainActor
 final class ScreenshotTests: XCTestCase {
     func testCaptureScreens() throws {
         let env = ProcessInfo.processInfo.environment

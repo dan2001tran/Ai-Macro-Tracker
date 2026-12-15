@@ -63,7 +63,7 @@ struct EntryInput: Codable, Equatable, Sendable {
 }
 
 enum DayKey {
-    nonisolated(unsafe) static let formatter: DateFormatter = {
+    static let formatter: DateFormatter = {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")

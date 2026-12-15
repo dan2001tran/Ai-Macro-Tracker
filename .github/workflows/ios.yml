@@ -39,21 +39,22 @@ jobs:
           api POST /entries "{\"date\":\"$today\",\"name\":\"Grilled chicken thighs\",\"serving\":\"100g cooked\",\"quantity\":1.5,\"kcal\":209,\"protein_g\":26,\"carbs_g\":0,\"fat_g\":11}"
           api POST /entries "{\"date\":\"$today\",\"name\":\"Greek yogurt, 2%\",\"serving\":\"170g cup\",\"kcal\":130,\"protein_g\":15,\"carbs_g\":6,\"fat_g\":4}"
       - name: Build, test, and capture screenshots
+        # TEST_RUNNER_* must be in xcodebuild's environment (not arguments) to reach the test runner.
         env:
           UDID: ${{ steps.sim.outputs.udid }}
+          TEST_RUNNER_SCREENSHOT_SERVER_URL: http://127.0.0.1:8787
+          TEST_RUNNER_SCREENSHOT_TOKEN: ci
         run: |
           for appearance in light dark; do
             xcrun simctl boot "$UDID" 2>/dev/null || true
             xcrun simctl ui "$UDID" appearance $appearance
-            xcodebuild test -quiet \
+            TEST_RUNNER_SCREENSHOT_DIR="$PWD/screenshots/$appearance" xcodebuild test -quiet \
               -project MacroTracker.xcodeproj \
               -scheme MacroTracker \
               -destination "id=$UDID" \
-              CODE_SIGNING_ALLOWED=NO \
-              TEST_RUNNER_SCREENSHOT_DIR="$PWD/screenshots/$appearance" \
-              TEST_RUNNER_SCREENSHOT_SERVER_URL=http://127.0.0.1:8787 \
-              TEST_RUNNER_SCREENSHOT_TOKEN=ci
+              CODE_SIGNING_ALLOWED=NO
           done
+          ls -R screenshots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

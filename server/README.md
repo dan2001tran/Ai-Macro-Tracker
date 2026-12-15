@@ -48,6 +48,13 @@ Deployed at `https://macro-tracker.dan2001tran.workers.dev` (D1 `macro-tracker`,
 5. `openssl rand -hex 32` to make a token, then `npx wrangler secret put AUTH_TOKEN` and paste it.
 6. `npm run deploy`. Note the `https://macro-tracker.<you>.workers.dev` URL.
 
+After that, GitHub deploys for you: `.github/workflows/deploy-server.yml` runs `wrangler deploy`
+on every push to `main` that changes `server/`, and from the Actions tab (**Deploy server** →
+**Run workflow**). It needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a token from
+Cloudflare's "Edit Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`, and skips with a
+notice until both exist. It never touches `AUTH_TOKEN`. It doesn't apply D1 migrations: run
+`npx wrangler d1 migrations apply macro-tracker --remote` yourself before merging one.
+
 ## Connect Claude
 
 claude.ai → Settings → Connectors → Add custom connector. Name it "Macro Tracker" and use

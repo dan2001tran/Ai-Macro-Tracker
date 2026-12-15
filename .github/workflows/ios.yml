@@ -71,9 +71,4 @@ jobs:
           git diff --cached --quiet && exit 0
           git -c user.name=github-actions -c user.email=github-actions@github.com \
             commit -m "Update app screenshots [skip ci]"
-          # The walkthrough workflow commits its video to the same branch, so pick up its commit first.
-          for i in 1 2 3; do
-            git pull --rebase -q origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
-            sleep 5
-          done
-          exit 1
+          git push origin HEAD:${{ github.ref_name }}

@@ -6,7 +6,7 @@ World: "Linear glass" (seed:ef84ccd28fd60173, re-roll 1). Platform: iOS 26, Swif
 
 | Token | Value |
 |---|---|
-| Accent | `Color.indigo` (progress hairline, selected tab, links) |
+| Accent | `Color.indigo` (progress hairline, selected tab, buttons, links) |
 | Ground | `systemGroupedBackground` with one indigo radial glow (30%) at the top-left |
 | Container | Liquid Glass, `.glassEffect(.regular)` in a 22 pt rounded rect; hairline `Divider` between cells |
 | Words | SF, system text styles only (Dynamic Type) |

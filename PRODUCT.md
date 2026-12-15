@@ -34,7 +34,7 @@ mi or a street-stall chicken thigh logs as easily as a packaged food. No search-
 
 ## Capabilities and Constraints
 
-- SwiftUI, iOS 18+, iPhone only. Native controls and navigation; system Dynamic Type.
+- SwiftUI, iOS 26+, iPhone only. Native controls and navigation; system Dynamic Type.
 - Screens: Today (totals vs targets, entries), Add/Edit entry form, Foods (search, re-log),
   Settings (server, token, targets, connector URL), first-run server setup.
 - Must work in light and dark appearance; the owner switches between them.
@@ -44,7 +44,7 @@ mi or a street-stall chicken thigh logs as easily as a packaged food. No search-
 ## Brand Commitments
 
 Owner's stated direction (binding): sleek and minimal in color, with a few highlights that pop;
-Vercel is the reference for the craft level and the restraint.
+Vercel and Linear are the references for the craft level and the restraint.
 
 ## Evidence on Hand
 

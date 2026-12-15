@@ -95,7 +95,7 @@ function buildServer(store: Store, timeZone: string) {
     "set_targets",
     {
       title: "Set daily targets",
-      description: "Set the user's daily calorie and macro goals.",
+      description: "Set the user's daily protein, carbs and fat goals. Daily calories are worked out from them (protein and carbs 4 kcal/g, fat 9 kcal/g), so to change the calorie goal, change the macros.",
       inputSchema: targetsShape,
     },
     async (t) => json(await store.setTargets(t)),

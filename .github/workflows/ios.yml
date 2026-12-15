@@ -1,17 +1,25 @@
 name: iOS
 
+# Push only: a pull request's checks come from the push run on its head commit, so a
+# pull_request trigger would run the same macOS job twice and lengthen the runner queue.
 on:
   push:
-    paths: ["ios/**", "server/**", ".github/workflows/ios.yml"]
-  pull_request:
-    paths: ["ios/**", "server/**", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "server/**", ".github/workflows/ios.yml", ".github/scripts/push-ci-output.sh"]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+# A newer push to the same branch supersedes the older run, which would only commit stale
+# screenshots.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     runs-on: macos-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: ios
@@ -64,11 +72,8 @@ jobs:
       # Commit the screenshots so they show in the README. docs/ is outside this workflow's
       # path filter and the message carries [skip ci], so this push cannot start another run.
       - name: Commit screenshots
-        if: github.event_name == 'push'
         working-directory: .
-        run: |
-          git add docs/screenshots
-          git diff --cached --quiet && exit 0
-          git -c user.name=github-actions -c user.email=github-actions@github.com \
-            commit -m "Update app screenshots [skip ci]"
-          git push origin HEAD:${{ github.ref_name }}
+        env:
+          # This workflow's push paths: a newer commit touching them starts a newer run.
+          TRIGGER_PATHS: ios server .github/workflows/ios.yml .github/scripts/push-ci-output.sh
+        run: .github/scripts/push-ci-output.sh "Update app screenshots [skip ci]" docs/screenshots

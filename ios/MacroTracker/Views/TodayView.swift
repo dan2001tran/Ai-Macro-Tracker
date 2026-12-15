@@ -47,8 +47,9 @@ struct TodayView: View {
     private var subtitle: String {
         guard let d = DayKey.date(model.date) else { return "" }
         let date = d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
-        guard let n = model.day?.entries.count else { return date }
-        return "\(date) · \(n) \(n == 1 ? "entry" : "entries")"
+        let count = model.day.map { "\($0.entries.count) \($0.entries.count == 1 ? "entry" : "entries")" }
+        if model.dateTitle == date { return count ?? "" }
+        return [date, count].compactMap { $0 }.joined(separator: " · ")
     }
 
     private func dayContent(_ day: Day) -> some View {
@@ -112,7 +113,6 @@ struct TodayView: View {
                 .foregroundStyle(.secondary)
             NavigationLink("Set daily targets") { TargetsView() }
                 .font(.subheadline)
-                .tint(Theme.accent)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
@@ -125,18 +125,24 @@ struct SummaryPanel: View {
     var date: String
     var totals: Macros
     var targets: Macros
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                Stat(title: "Calories", unit: "kcal", eaten: totals.kcal, target: targets.kcal,
-                     standing: .calories(eaten: totals.kcal, target: targets.kcal))
-                Divider()
-                Stat(title: "Protein", unit: "g", eaten: totals.protein_g, target: targets.protein_g,
-                     standing: .protein(eaten: totals.protein_g, target: targets.protein_g,
-                                        dayFraction: Standing.dayFraction(for: date)))
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 0) {
+                    calories
+                    Divider()
+                    protein
+                }
+            } else {
+                HStack(spacing: 0) {
+                    calories
+                    Divider()
+                    protein
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack(spacing: 0) {
                 Minor(title: "Carbs", eaten: totals.carbs_g, target: targets.carbs_g)
@@ -146,6 +152,17 @@ struct SummaryPanel: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .glassCard()
+    }
+
+    private var calories: some View {
+        Stat(title: "Calories", unit: "kcal", eaten: totals.kcal, target: targets.kcal,
+             standing: .calories(eaten: totals.kcal, target: targets.kcal))
+    }
+
+    private var protein: some View {
+        Stat(title: "Protein", unit: "g", eaten: totals.protein_g, target: targets.protein_g,
+             standing: .protein(eaten: totals.protein_g, target: targets.protein_g,
+                                dayFraction: Standing.dayFraction(for: date)))
     }
 
     private struct Stat: View {
@@ -164,11 +181,16 @@ struct SummaryPanel: View {
                     StandingPill(standing: standing)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(abs(left).kcalText)
+                    Text(unit == "kcal" ? abs(left).kcalText : abs(left).macroText)
                         .font(.system(.largeTitle, design: .monospaced, weight: .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .layoutPriority(1)
                     Text(left >= 0 ? "\(unit) left" : "\(unit) over")
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
                 .padding(.top, 12)
                 Text(unit == "kcal" ? "\(eaten.kcalText) / \(target.kcalText)" : "\(eaten.macroText) / \(target.macroText)")

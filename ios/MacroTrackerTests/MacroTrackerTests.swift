@@ -51,6 +51,7 @@ import Testing
 @Test func standingFollowsTargetAndPace() {
     #expect(Standing.calories(eaten: 1424, target: 2300) == .onTrack)
     #expect(Standing.calories(eaten: 2400, target: 2300) == .over)
+    #expect(Standing.calories(eaten: 2300.4, target: 2300) == .onTrack)
     #expect(Standing.protein(eaten: 96, target: 180, dayFraction: 0.95) == .behind)
     #expect(Standing.protein(eaten: 96, target: 180, dayFraction: 0.5) == .onTrack)
     #expect(Standing.protein(eaten: 180, target: 180, dayFraction: 0.2) == .done)

@@ -56,7 +56,6 @@ jobs:
     env:
       ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-      ASC_KEY_PATH: ${{ github.workspace }}/private_keys/AuthKey_${{ secrets.APP_STORE_CONNECT_KEY_ID }}.p8
       ARCHIVE_PATH: ${{ github.workspace }}/build/MacroTracker.xcarchive
     steps:
       - uses: actions/checkout@v4
@@ -64,14 +63,17 @@ jobs:
       - run: brew install xcodegen
       - run: xcodegen generate
 
+      # The script repairs the usual ways a pasted .p8 gets mangled and never prints it.
+      # IDs are trimmed too, since a stray space or newline in a secret breaks signing.
       - name: Write App Store Connect API key
         env:
           ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
         run: |
-          test -n "$ASC_PRIVATE_KEY" || { echo "APP_STORE_CONNECT_PRIVATE_KEY secret is not set (see docs/testflight.md)"; exit 1; }
-          mkdir -p "$(dirname "$ASC_KEY_PATH")"
-          printf '%s\n' "$ASC_PRIVATE_KEY" > "$ASC_KEY_PATH"
-          chmod 600 "$ASC_KEY_PATH"
+          key_id="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
+          issuer_id="$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')"
+          key_path="${{ github.workspace }}/private_keys/AuthKey_${key_id}.p8"
+          python3 ../.github/scripts/write-asc-key.py "$key_path"
+          { echo "ASC_KEY_ID=$key_id"; echo "ASC_ISSUER_ID=$issuer_id"; echo "ASC_KEY_PATH=$key_path"; } >> "$GITHUB_ENV"
 
       - name: Archive
         env:

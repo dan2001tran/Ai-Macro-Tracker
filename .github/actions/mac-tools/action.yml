@@ -1,0 +1,54 @@
+# Prepares a Mac for the iOS jobs without Homebrew, so the same steps work on Dan's MacBook
+# (self-hosted, Xcode only) and on a GitHub-hosted Mac. Nothing here needs sudo.
+name: Mac tools
+description: Point at a full Xcode, put xcodegen on PATH, and optionally ffmpeg.
+inputs:
+  ffmpeg:
+    description: Also put an ffmpeg on PATH.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    # xcode-select may point at the Command Line Tools, which have no simulators. Changing it
+    # needs sudo, so set DEVELOPER_DIR for this job instead.
+    - name: Select Xcode
+      shell: bash
+      run: |
+        if ! xcrun --find simctl >/dev/null 2>&1; then
+          xcode=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          test -n "$xcode" || { echo "::error::No Xcode in /Applications"; exit 1; }
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$xcode/Contents/Developer"
+        fi
+        xcodebuild -version
+
+    # A pinned release in the runner's tool cache, downloaded once per version.
+    - name: Install xcodegen
+      shell: bash
+      env:
+        XCODEGEN_VERSION: 2.49.1
+      run: |
+        dir="${RUNNER_TOOL_CACHE:-$RUNNER_TEMP}/xcodegen/$XCODEGEN_VERSION"
+        if [ ! -x "$dir/xcodegen/bin/xcodegen" ]; then
+          rm -rf "$dir" && mkdir -p "$dir"
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$dir"
+        fi
+        echo "$dir/xcodegen/bin" >> "$GITHUB_PATH"
+        "$dir/xcodegen/bin/xcodegen" --version
+
+    # GitHub's Macs ship ffmpeg. Elsewhere, take the static build from the imageio-ffmpeg wheel
+    # (macOS arm64 and x86_64) in a venv in the tool cache.
+    - name: Install ffmpeg
+      if: inputs.ffmpeg == 'true'
+      shell: bash
+      run: |
+        if command -v ffmpeg >/dev/null; then exit 0; fi
+        venv="${RUNNER_TOOL_CACHE:-$RUNNER_TEMP}/ffmpeg-venv"
+        [ -x "$venv/bin/python" ] || python3 -m venv "$venv"
+        "$venv/bin/python" -m pip install -q 'imageio-ffmpeg==0.6.0'
+        exe=$("$venv/bin/python" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')
+        mkdir -p "$venv/ffmpeg-bin" && ln -sf "$exe" "$venv/ffmpeg-bin/ffmpeg"
+        echo "$venv/ffmpeg-bin" >> "$GITHUB_PATH"
+        "$exe" -hide_banner -version | head -1

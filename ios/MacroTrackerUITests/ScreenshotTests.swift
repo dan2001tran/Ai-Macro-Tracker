@@ -26,6 +26,8 @@ final class ScreenshotTests: XCTestCase {
 
         app.tabBars.buttons["Foods"].tap()
         XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))
+        let firstFood = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Overnight oats'")).firstMatch
+        XCTAssertTrue(firstFood.waitForExistence(timeout: 10), "Foods list did not load")
         save(app, "3-foods", in: dir)
 
         app.tabBars.buttons["Settings"].tap()

@@ -17,6 +17,16 @@ estimates the macros and logs them. The iOS app shows today's totals against
 your targets, lets you fix an entry, and re-logs anything you've eaten before
 in one tap.
 
+## Screens
+
+Captured by CI from the simulator against sample data (`docs/screenshots/`).
+
+| Today | Add food | Foods | Settings |
+|---|---|---|---|
+| ![Today](docs/screenshots/light/1-today.png) | ![Add food](docs/screenshots/light/2-add-food.png) | ![Foods](docs/screenshots/light/3-foods.png) | ![Settings](docs/screenshots/light/4-settings.png) |
+
+Dark mode: [Today](docs/screenshots/dark/1-today.png), [Foods](docs/screenshots/dark/3-foods.png).
+
 ## Layout
 
 - `server/`: Cloudflare Worker + D1 database. MCP endpoint for Claude and a

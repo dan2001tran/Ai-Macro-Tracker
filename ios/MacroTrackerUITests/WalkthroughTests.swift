@@ -26,15 +26,10 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Logged"].waitForExistence(timeout: 20), "Today screen did not load from \(url)")
         pause(4)
 
-        // Open an entry to show the editor, change the servings from 1.5 to 2, save.
+        // Open an entry to show the editor, step the servings from 1.5 to 2, save.
         if tap(entry("Grilled chicken thighs")) {
             pause(2)
-            let servings = app.textFields.matching(NSPredicate(format: "placeholderValue == '1'")).firstMatch
-            // The field is right-aligned: tap its right edge so the cursor lands after the text.
-            if focus(servings, at: CGVector(dx: 0.98, dy: 0.5)) {
-                servings.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "2")
-                pause(1)
-                focus(app.textFields["Food"])  // moves focus so the number commits
+            if tap(app.buttons["More servings"]) {
                 pause(2)
             }
             saveOrCancel()
@@ -45,7 +40,7 @@ final class WalkthroughTests: XCTestCase {
         if tap(app.navigationBars.buttons["Add food"]) {
             pause(1)
             type("Pho tai, large bowl", into: app.textFields["Food"])
-            type("1 bowl (~700g)", into: app.textFields["Serving, e.g. 1 sandwich (~250g)"])
+            type("1 bowl (~700g)", into: app.textFields["Serving"])
             for (label, value) in [("Calories", "520"), ("Protein", "38"), ("Carbs", "62"), ("Fat", "12")] {
                 type(value, into: app.textFields[label])
             }

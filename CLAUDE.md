@@ -10,7 +10,7 @@ model API.
   - MCP (Streamable HTTP) at `/mcp/<token>`, added to claude.ai as a custom
     connector. Claude estimates macros and calls `log_food` etc.
   - JSON REST at `/api/*` with `Authorization: Bearer <token>`, used by the iOS app.
-- `ios/`: SwiftUI app, iOS 26+ (Liquid Glass; visual system in `Views/Theme.swift`, direction in `.impeccable/briefs/today.md`). Reads/writes the server; shows today's totals
+- `ios/`: SwiftUI app, iOS 26+ (Liquid Glass; visual system in `Components/Theme.swift`, direction in `.impeccable/briefs/today.md`). Reads/writes the server; shows today's totals
   against targets, lets the user edit entries and re-log saved foods.
 - `.github/workflows/`: macOS runner builds the iOS app and runs tests;
   `board.yml` keeps the task board (GitHub Issues + Project) in sync.
@@ -31,6 +31,15 @@ A single-row `targets` table holds daily goals.
 - Dates are `YYYY-MM-DD` strings in the user's timezone (`TIMEZONE` var on the
   worker). Clients send the date explicitly; the server only defaults it.
 - Macros stored as REAL grams and kcal; quantity is a multiplier on a serving.
+
+## Reusable components
+
+Shared UI lives in `ios/MacroTracker/Components/`: the theme (`Theme.swift`) and
+primitives such as `GlassForm`, `FormSection`, `InputBox`, `TextInput`, `NumberTile`,
+`MacroInputs` and `QuantityStepper`. Build screens from them instead of one-off
+UI. When a piece of UI could be used twice, make it a component there first and
+use it everywhere, so changing one primitive changes every screen. Give each
+component a one-line doc comment saying what it is for.
 
 ## Task board
 

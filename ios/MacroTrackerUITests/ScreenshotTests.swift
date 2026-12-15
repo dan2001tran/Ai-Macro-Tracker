@@ -24,6 +24,11 @@ final class ScreenshotTests: XCTestCase {
         save(app, "2-add-food", in: dir)
         app.buttons["Cancel"].tap()
 
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Grilled chicken thighs")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Edit Entry"].waitForExistence(timeout: 5))
+        save(app, "2b-edit-entry", in: dir)
+        app.buttons["Cancel"].tap()
+
         app.tabBars.buttons["Foods"].tap()
         XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))
         save(app, "3-foods", in: dir)

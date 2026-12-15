@@ -8,6 +8,7 @@ struct MacroTrackerApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .tint(Theme.accent)
                 .environment(settings)
                 .environment(model)
         }
@@ -25,7 +26,6 @@ struct RootView: View {
                 Tab("Foods", systemImage: "list.bullet.rectangle") { FoodsView() }
                 Tab("Settings", systemImage: "gearshape") { SettingsView() }
             }
-            .tint(Theme.accent)
             .task(id: settings.serverURL + settings.token) {
                 model.api = API.fromSettings(settings)
                 await model.load()

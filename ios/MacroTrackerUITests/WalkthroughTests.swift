@@ -17,27 +17,27 @@ final class WalkthroughTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-serverURL", url]
         app.launchEnvironment["MACRO_TOKEN"] = token
-        // The workflow trims the video to start here, cutting the test runner's launch.
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        try String(Date().timeIntervalSince1970).write(toFile: "\(dir)/start", atomically: true, encoding: .utf8)
         app.launch()
+        // The workflow trims the video to start here, cutting the test runner's launch.
+        try String(Date().timeIntervalSince1970).write(toFile: "\(dir)/start", atomically: true, encoding: .utf8)
 
         // Today: totals against targets, then the logged list.
         XCTAssertTrue(app.staticTexts["Logged"].waitForExistence(timeout: 20), "Today screen did not load from \(url)")
         pause(4)
 
-        // Open an entry to show the editor, bump the servings, save.
+        // Open an entry to show the editor, change the servings from 1.5 to 2, save.
         if tap(entry("Grilled chicken thighs")) {
             pause(2)
             let servings = app.textFields.matching(NSPredicate(format: "placeholderValue == '1'")).firstMatch
-            if servings.waitForExistence(timeout: 3) {
-                servings.tap()
+            // The field is right-aligned: tap its right edge so the cursor lands after the text.
+            if focus(servings, at: CGVector(dx: 0.98, dy: 0.5)) {
                 servings.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "2")
                 pause(1)
-                tap(app.textFields["Food"])  // moves focus so the number commits
+                focus(app.textFields["Food"])  // moves focus so the number commits
                 pause(2)
             }
-            tap(app.navigationBars.buttons["Save"])
+            saveOrCancel()
             pause(3)
         }
 
@@ -46,13 +46,12 @@ final class WalkthroughTests: XCTestCase {
             pause(1)
             type("Pho tai, large bowl", into: app.textFields["Food"])
             type("1 bowl (~700g)", into: app.textFields["Serving, e.g. 1 sandwich (~250g)"])
-            let macros = app.textFields.matching(NSPredicate(format: "placeholderValue == '0'"))
-            for (i, value) in ["520", "38", "62", "12"].enumerated() {
-                type(value, into: macros.element(boundBy: i))
+            for (label, value) in [("Calories", "520"), ("Protein", "38"), ("Carbs", "62"), ("Fat", "12")] {
+                type(value, into: app.textFields[label])
             }
-            tap(app.textFields["Food"])
+            focus(app.textFields["Food"])
             pause(2)
-            tap(app.navigationBars.buttons["Save"])
+            saveOrCancel()
             pause(4)
         }
 
@@ -91,10 +90,8 @@ final class WalkthroughTests: XCTestCase {
         if tap(app.tabBars.buttons["Foods"]) {
             pause(1)
             let search = app.searchFields.firstMatch
-            if tap(search) {
-                search.typeText("chicken")
-                pause(4)
-            }
+            type("chicken", into: search)
+            pause(4)
         }
 
         try String(Date().timeIntervalSince1970).write(toFile: "\(dir)/end", atomically: true, encoding: .utf8)
@@ -114,10 +111,38 @@ final class WalkthroughTests: XCTestCase {
         return true
     }
 
+    /// Taps until the field has keyboard focus. typeText into an unfocused field ends the test,
+    /// which would cut the video short, so callers skip typing when this returns false.
+    @discardableResult
+    private func focus(_ field: XCUIElement, at offset: CGVector = CGVector(dx: 0.5, dy: 0.5)) -> Bool {
+        guard field.waitForExistence(timeout: 5) else {
+            XCTFail("Missing \(field)")
+            return false
+        }
+        for _ in 0..<4 {
+            field.coordinate(withNormalizedOffset: offset).tap()
+            pause(0.5)
+            if (field.value(forKey: "hasKeyboardFocus") as? Bool) == true { return true }
+        }
+        XCTFail("Could not focus \(field)")
+        return false
+    }
+
     private func type(_ text: String, into field: XCUIElement) {
-        guard tap(field) else { return }
+        guard focus(field) else { return }
         field.typeText(text)
         pause(0.6)
+    }
+
+    /// Saves the open editor, or cancels it if a field didn't fill and Save is disabled.
+    private func saveOrCancel() {
+        let save = app.navigationBars.buttons["Save"]
+        if save.waitForExistence(timeout: 3), save.isEnabled {
+            save.tap()
+        } else {
+            XCTFail("Save was disabled")
+            tap(app.buttons["Cancel"])
+        }
     }
 
     private func pause(_ seconds: TimeInterval) {

@@ -7,7 +7,7 @@ on:
   # branch setting, which has pointed at a claude/ branch.
   push:
     branches: [main]
-    paths: ["ios/**", ".github/workflows/testflight.yml"]
+    paths: ["ios/**", ".github/workflows/testflight.yml", ".github/scripts/write-asc-key.py", ".github/scripts/asc.py"]
   workflow_dispatch:
 
 concurrency:

@@ -12,7 +12,25 @@ extension View {
     /// flat fill. A bright top edge, a faint accent shade along the bottom, and a close and a far
     /// shadow. Every card, input box and glass button uses this, so changing it here changes them all.
     func liquidGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
-        glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+        modifier(LiquidGlass(shape: shape, interactive: interactive))
+    }
+
+    /// A glass card in the standard corner radius.
+    func glassCard() -> some View {
+        liquidGlass(in: .rect(cornerRadius: Theme.corner))
+    }
+}
+
+private struct LiquidGlass<S: Shape>: ViewModifier {
+    var shape: S
+    var interactive: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        // On a dark ground a full-white edge glares, so dark mode uses a softer one.
+        let edge = colorScheme == .dark ? 0.35 : 0.8
+        content
+            .glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
             .overlay {
                 shape
                     .fill(LinearGradient(colors: [.clear, Theme.accent.opacity(0.08)],
@@ -21,17 +39,12 @@ extension View {
             }
             .overlay {
                 shape
-                    .stroke(LinearGradient(colors: [.white.opacity(0.8), .white.opacity(0.1)],
+                    .stroke(LinearGradient(colors: [.white.opacity(edge), .white.opacity(edge / 8)],
                                            startPoint: .top, endPoint: .bottom), lineWidth: 1)
                     .allowsHitTesting(false)
             }
             .shadow(color: .black.opacity(0.06), radius: 3, y: 2)
             .shadow(color: Theme.accent.opacity(0.18), radius: 18, y: 12)
-    }
-
-    /// A glass card in the standard corner radius.
-    func glassCard() -> some View {
-        liquidGlass(in: .rect(cornerRadius: Theme.corner))
     }
 }
 

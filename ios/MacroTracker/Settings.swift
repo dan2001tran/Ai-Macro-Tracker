@@ -13,7 +13,8 @@ final class Settings {
 
     init() {
         serverURL = UserDefaults.standard.string(forKey: "serverURL") ?? ""
-        token = Keychain.get("token") ?? ""
+        // MACRO_TOKEN is only set by the UI test runner, so CI screenshots can skip Keychain.
+        token = ProcessInfo.processInfo.environment["MACRO_TOKEN"] ?? Keychain.get("token") ?? ""
     }
 
     var isConfigured: Bool { API.fromSettings(self) != nil }

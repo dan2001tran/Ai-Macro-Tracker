@@ -1,0 +1,39 @@
+import XCTest
+
+/// Launches the app against a local server (started by CI) and writes PNGs of each screen to
+/// SCREENSHOT_DIR. Not a behavior test: the files are the deliverable, for looking at the design.
+final class ScreenshotTests: XCTestCase {
+    func testCaptureScreens() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let dir = env["SCREENSHOT_DIR"], let url = env["SCREENSHOT_SERVER_URL"], let token = env["SCREENSHOT_TOKEN"] else {
+            throw XCTSkip("Set SCREENSHOT_DIR, SCREENSHOT_SERVER_URL and SCREENSHOT_TOKEN to capture screenshots")
+        }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+
+        let app = XCUIApplication()
+        app.launchArguments = ["-serverURL", url]
+        app.launchEnvironment["MACRO_TOKEN"] = token
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Logged"].waitForExistence(timeout: 20), "Today screen did not load from \(url)")
+        save(app, "1-today", in: dir)
+
+        app.navigationBars.buttons["Add food"].tap()
+        XCTAssertTrue(app.navigationBars["Add Food"].waitForExistence(timeout: 5))
+        save(app, "2-add-food", in: dir)
+        app.buttons["Cancel"].tap()
+
+        app.tabBars.buttons["Foods"].tap()
+        XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))
+        save(app, "3-foods", in: dir)
+
+        app.tabBars.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        save(app, "4-settings", in: dir)
+    }
+
+    private func save(_ app: XCUIApplication, _ name: String, in dir: String) {
+        let png = app.screenshot().pngRepresentation
+        XCTAssertNoThrow(try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png")))
+    }
+}

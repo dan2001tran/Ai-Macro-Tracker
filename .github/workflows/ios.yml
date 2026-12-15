@@ -2,9 +2,9 @@ name: iOS
 
 on:
   push:
-    paths: ["ios/**", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "server/**", ".github/workflows/ios.yml"]
   pull_request:
-    paths: ["ios/**", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "server/**", ".github/workflows/ios.yml"]
 
 jobs:
   build-and-test:
@@ -23,10 +23,40 @@ jobs:
             | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | .[0].udid')
           test -n "$UDID" && test "$UDID" != null
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-      - name: Build and test
+      - name: Start a local server with sample data
+        working-directory: server
         run: |
-          xcodebuild test -quiet \
-            -project MacroTracker.xcodeproj \
-            -scheme MacroTracker \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            CODE_SIGNING_ALLOWED=NO
+          npm ci
+          echo 'AUTH_TOKEN=ci' > .dev.vars
+          npx wrangler d1 migrations apply macro-tracker --local
+          (npx wrangler dev --port 8787 --show-interactive-dev-session=false > wrangler.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8787/ && break; sleep 1; done
+          api() { curl -sf -X "$1" "http://127.0.0.1:8787/api$2" -H 'authorization: Bearer ci' -H 'content-type: application/json' -d "$3" > /dev/null; }
+          today=$(date +%F)
+          api PUT /targets '{"kcal":2300,"protein_g":180,"carbs_g":240,"fat_g":75}'
+          api POST /entries "{\"date\":\"$today\",\"name\":\"Overnight oats with blueberries\",\"serving\":\"1 jar (~350g)\",\"kcal\":420,\"protein_g\":18,\"carbs_g\":62,\"fat_g\":11}"
+          api POST /entries "{\"date\":\"$today\",\"name\":\"Banh mi, grilled pork\",\"serving\":\"1 sandwich (~250g)\",\"kcal\":560,\"protein_g\":24,\"carbs_g\":62,\"fat_g\":22}"
+          api POST /entries "{\"date\":\"$today\",\"name\":\"Grilled chicken thighs\",\"serving\":\"100g cooked\",\"quantity\":1.5,\"kcal\":209,\"protein_g\":26,\"carbs_g\":0,\"fat_g\":11}"
+          api POST /entries "{\"date\":\"$today\",\"name\":\"Greek yogurt, 2%\",\"serving\":\"170g cup\",\"kcal\":130,\"protein_g\":15,\"carbs_g\":6,\"fat_g\":4}"
+      - name: Build, test, and capture screenshots
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          for appearance in light dark; do
+            xcrun simctl boot "$UDID" 2>/dev/null || true
+            xcrun simctl ui "$UDID" appearance $appearance
+            xcodebuild test -quiet \
+              -project MacroTracker.xcodeproj \
+              -scheme MacroTracker \
+              -destination "id=$UDID" \
+              CODE_SIGNING_ALLOWED=NO \
+              TEST_RUNNER_SCREENSHOT_DIR="$PWD/screenshots/$appearance" \
+              TEST_RUNNER_SCREENSHOT_SERVER_URL=http://127.0.0.1:8787 \
+              TEST_RUNNER_SCREENSHOT_TOKEN=ci
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ios/screenshots
+          if-no-files-found: ignore

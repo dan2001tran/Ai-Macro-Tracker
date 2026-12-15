@@ -23,6 +23,8 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
+        # Lets the simulator talk to a local `wrangler dev` over plain http for screenshots.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.dantran.macrotracker
@@ -38,14 +40,24 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: true
+  MacroTrackerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [MacroTrackerUITests]
+    dependencies:
+      - target: MacroTracker
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
 schemes:
   MacroTracker:
     build:
       targets:
         MacroTracker: all
         MacroTrackerTests: [test]
+        MacroTrackerUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
-      targets: [MacroTrackerTests]
+      targets: [MacroTrackerTests, MacroTrackerUITests]

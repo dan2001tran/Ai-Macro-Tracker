@@ -58,13 +58,12 @@ jobs:
           log "$today" "Banh mi, grilled pork" "1 sandwich (~250g)" 1 560 24 62 22
           log "$today" "Grilled chicken thighs" "100g cooked" 1.5 209 26 0 11
           log "$today" "Greek yogurt, 2%" "170g cup" 1 130 15 6 4
+      # Generic destination: the simulator is still booting, and a specific id can fail to resolve then.
       - name: Build for testing
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
         run: |
           xcodebuild build-for-testing -quiet \
             -project MacroTracker.xcodeproj -scheme MacroTracker \
-            -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO
+            -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO
       - name: Record the walkthrough
         env:
           UDID: ${{ steps.sim.outputs.udid }}

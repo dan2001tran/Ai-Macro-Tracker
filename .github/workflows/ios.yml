@@ -68,6 +68,12 @@ jobs:
               CODE_SIGNING_ALLOWED=NO
           done
           ls -R "$GITHUB_WORKSPACE/docs/screenshots"
+      # Keep the screenshots on every run, so a pull request's look can be checked before it merges.
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: docs/screenshots
       # Commit the screenshots so they show in the README. docs/ is outside this workflow's
       # path filter and the message carries [skip ci], so this push cannot start another run.
       - name: Commit screenshots

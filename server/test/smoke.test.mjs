@@ -50,7 +50,11 @@ test("rejects a bad token", async () => {
 });
 
 test("REST: targets, log, totals, update, search, delete", async () => {
-  assert.equal((await api("PUT", "/targets", { kcal: 2200, protein_g: 180, carbs_g: 220, fat_g: 70 })).status, 200);
+  // Calories come from the macros (180*4 + 220*4 + 70*9 = 2230); a kcal sent along is ignored.
+  const targets = await api("PUT", "/targets", { kcal: 2200, protein_g: 180, carbs_g: 220, fat_g: 70 });
+  assert.equal(targets.status, 200);
+  assert.equal(targets.body.kcal, 2230);
+  assert.equal((await api("GET", "/targets")).body.kcal, 2230);
 
   const banhMi = { date: "2026-01-05", name: "Banh mi, grilled pork", serving: "1 sandwich (~250g)", kcal: 560, protein_g: 24, carbs_g: 62, fat_g: 22 };
   const created = await api("POST", "/entries", banhMi);
@@ -63,7 +67,7 @@ test("REST: targets, log, totals, update, search, delete", async () => {
   let day = await api("GET", "/day?date=2026-01-05");
   assert.equal(day.body.entries.length, 2);
   assert.deepEqual(day.body.totals, { kcal: 873.5, protein_g: 63, carbs_g: 62, fat_g: 38.5 });
-  assert.equal(day.body.remaining.kcal, 1326.5);
+  assert.equal(day.body.remaining.kcal, 1356.5);
 
   const upd = await api("PATCH", `/entries/${created.body.id}`, { quantity: 2 });
   assert.equal(upd.body.quantity, 2);
@@ -90,7 +94,7 @@ test("REST: days lists logged days in range, newest first", async () => {
 
   const r = await api("GET", "/days?from=2026-02-01&to=2026-02-05");
   assert.equal(r.status, 200);
-  assert.equal(r.body.targets.kcal, 2200);
+  assert.equal(r.body.targets.kcal, 2230);
   assert.deepEqual(r.body.days.map((d) => d.date), ["2026-02-03", "2026-02-01"]);
   assert.ok(r.body.first <= "2026-02-01");
   assert.equal(r.body.days[0].count, 2);
@@ -125,9 +129,13 @@ test("MCP: initialize, list tools, log_food, get_day", async () => {
   });
   const payload = JSON.parse(logged.content[0].text);
   assert.equal(payload.entry.name, "Pho ga");
-  assert.equal(payload.remaining.kcal, 1750);
+  assert.equal(payload.remaining.kcal, 1780);
+
+  const set = await rpc("tools/call", { name: "set_targets", arguments: { protein_g: 150, carbs_g: 200, fat_g: 60 } });
+  assert.equal(JSON.parse(set.content[0].text).kcal, 1940);
 
   const day = JSON.parse((await rpc("tools/call", { name: "get_day", arguments: { date: "2026-01-06" } })).content[0].text);
+  assert.equal(day.targets.kcal, 1940);
   assert.equal(day.entries.length, 1);
 
   const missing = await rpc("tools/call", { name: "delete_entry", arguments: { id: 99999 } });

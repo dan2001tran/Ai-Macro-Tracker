@@ -7,6 +7,11 @@ struct Macros: Codable, Equatable, Sendable {
     var fat_g: Double
 
     static let zero = Macros(kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0)
+
+    /// Calories in grams of protein, carbs and fat: 4, 4 and 9 kcal a gram. Daily targets are worked out this way.
+    static func kcal(protein: Double, carbs: Double, fat: Double) -> Double {
+        protein * 4 + carbs * 4 + fat * 9
+    }
 }
 
 struct Entry: Codable, Identifiable, Equatable, Sendable {

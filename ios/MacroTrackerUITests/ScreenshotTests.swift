@@ -52,6 +52,10 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         save(app, "4-settings", in: dir)
 
+        app.buttons["Daily targets"].tap()
+        XCTAssertTrue(app.navigationBars["Daily Targets"].waitForExistence(timeout: 5))
+        save(app, "4b-daily-targets", in: dir)
+
         // Three days back has nothing logged in the sample data, so Today shows its empty state.
         app.tabBars.buttons["Today"].tap()
         for _ in 0..<3 { app.navigationBars.buttons["Previous day"].tap() }

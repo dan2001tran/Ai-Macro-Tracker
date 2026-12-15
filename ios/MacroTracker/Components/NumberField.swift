@@ -50,18 +50,30 @@ struct NumberTile: View {
 }
 
 /// Calories in one large tile with protein, carbs and fat in a row under it. The three stack at
-/// accessibility text sizes.
+/// accessibility text sizes. Without a `kcal` binding, calories are worked out from the macros and
+/// shown read-only (`DerivedCalories`), as on Daily Targets.
 struct MacroInputs: View {
-    @Binding var kcal: Double?
+    var kcal: Binding<Double?>?
     @Binding var protein: Double?
     @Binding var carbs: Double?
     @Binding var fat: Double?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    init(kcal: Binding<Double?>? = nil, protein: Binding<Double?>, carbs: Binding<Double?>, fat: Binding<Double?>) {
+        self.kcal = kcal
+        _protein = protein
+        _carbs = carbs
+        _fat = fat
+    }
+
     var body: some View {
         VStack(spacing: 12) {
-            NumberTile(label: "Calories", value: $kcal, unit: "kcal",
-                       font: .system(.largeTitle, design: .monospaced, weight: .medium), inset: 18)
+            if let kcal {
+                NumberTile(label: "Calories", value: kcal, unit: "kcal",
+                           font: .system(.largeTitle, design: .monospaced, weight: .medium), inset: 18)
+            } else {
+                DerivedCalories(protein: protein, carbs: carbs, fat: fat)
+            }
             let layout = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
             layout {

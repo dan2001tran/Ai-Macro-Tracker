@@ -13,7 +13,7 @@ Cloudflare Worker + D1. One data store, two doors:
 | `get_day` | Today's (or any day's) entries, totals, targets, remaining. |
 | `search_foods` | Foods you've logged before, with the macros used last time. |
 | `update_entry` / `delete_entry` | Fix or remove an entry by id. |
-| `set_targets` | Daily calorie and macro goals. |
+| `set_targets` | Daily protein, carbs and fat goals; calories are worked out from them (4/4/9 kcal per gram). |
 
 ## REST API
 
@@ -23,7 +23,7 @@ Cloudflare Worker + D1. One data store, two doors:
 | POST | `/api/entries` | `{name, serving?, quantity?, kcal, protein_g, carbs_g, fat_g, note?, date?}` (macros per serving) |
 | PATCH | `/api/entries/:id` | any subset of the fields above |
 | DELETE | `/api/entries/:id` | |
-| GET / PUT | `/api/targets` | `{kcal, protein_g, carbs_g, fat_g}` |
+| GET / PUT | `/api/targets` | `{protein_g, carbs_g, fat_g}`; `kcal` comes back worked out from them, and any `kcal` sent is ignored |
 | GET | `/api/foods?q=&limit=` | saved foods matching `q` |
 
 ## Local development
@@ -38,6 +38,8 @@ npm run dev
 `npm test` starts a throwaway local instance and exercises both the REST API and the MCP endpoint.
 
 ## Deploy (once)
+
+Deployed at `https://macro-tracker.dan2001tran.workers.dev` (D1 `macro-tracker`, id in `wrangler.jsonc`).
 
 1. `npx wrangler login`
 2. `npx wrangler d1 create macro-tracker` and paste the printed `database_id` into `wrangler.jsonc`.

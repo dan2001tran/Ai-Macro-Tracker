@@ -45,6 +45,23 @@ jobs:
             exit 1
           fi
 
+      # Before spending macOS time, check App Store Connect has an app to upload to;
+      # otherwise the export fails with a vague "Error Downloading App Information".
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/checkout@v4
+      - name: Check the app exists in App Store Connect
+        if: steps.check.outputs.ready == 'true'
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          export ASC_KEY_ID="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
+          export ASC_ISSUER_ID="$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')"
+          export ASC_KEY_PATH="$RUNNER_TEMP/asc/AuthKey.p8"
+          python3 .github/scripts/write-asc-key.py "$ASC_KEY_PATH"
+          python3 .github/scripts/asc.py app "$(awk '/PRODUCT_BUNDLE_IDENTIFIER:/ {print $2; exit}' ios/project.yml)"
+
   upload:
     needs: secrets
     if: needs.secrets.outputs.ready == 'true'
@@ -104,6 +121,11 @@ jobs:
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Confirm the build reached App Store Connect
+        run: |
+          python3 ../.github/scripts/asc.py build \
+            "$(awk '/PRODUCT_BUNDLE_IDENTIFIER:/ {print $2; exit}' project.yml)" "${{ github.run_number }}" 300
 
       - name: Keep build logs
         if: always()

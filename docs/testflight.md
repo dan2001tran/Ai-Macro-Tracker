@@ -50,7 +50,9 @@ Repository → **Settings** → **Secrets and variables** → **Actions** →
 
 ## 5. First run
 
-Actions tab → **TestFlight** → **Run workflow**. The first run takes 10 to 15
+Actions tab → **TestFlight** → **Run workflow**. A quick Linux check runs first
+and stops with a plain message if App Store Connect has no app for the bundle ID
+(step 3) or rejects the key. The first full run takes 10 to 15
 minutes: Homebrew, then Xcode registers the bundle ID and creates the
 certificate and profile. Later runs are a few minutes.
 

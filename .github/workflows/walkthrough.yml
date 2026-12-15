@@ -8,6 +8,9 @@ on:
   push:
     paths: [".github/workflows/walkthrough.yml", "ios/MacroTrackerUITests/WalkthroughTests.swift"]
 
+permissions:
+  contents: write
+
 jobs:
   record:
     runs-on: macos-latest
@@ -81,8 +84,8 @@ jobs:
             -project MacroTracker.xcodeproj -scheme MacroTracker \
             -destination "id=$UDID" \
             -only-testing:MacroTrackerUITests/WalkthroughTests \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -60
-          STATUS=${PIPESTATUS[0]}
+            CODE_SIGNING_ALLOWED=NO
+          STATUS=$?
           set -e
           kill -INT $REC
           wait $REC || true
@@ -92,16 +95,33 @@ jobs:
         working-directory: walkthrough
         run: |
           command -v ffmpeg || brew install ffmpeg
-          # Cut everything before the app launched (the test writes its start time to "start").
-          OFFSET=0
+          # Keep only the app: the test writes its start and end times to "start" and "end".
+          TRIM=()
           if [ -f start ]; then
-            OFFSET=$(python3 -c 'import sys; a=float(open("recording-start").read()); b=float(open("start").read()); print(max(0, b - a - 0.5))')
+            OFFSET=$(python3 -c 'print(max(0, float(open("start").read()) - float(open("recording-start").read()) - 0.5))')
+            TRIM+=(-ss "$OFFSET")
+            if [ -f end ]; then TRIM+=(-t "$(python3 -c 'print(float(open("end").read()) - float(open("start").read()) + 1.5)')"); fi
           fi
-          echo "Trimming the first $OFFSET seconds"
-          ffmpeg -y -loglevel error -ss "$OFFSET" -i raw.mov \
+          echo "Trim: ${TRIM[*]}"
+          ffmpeg -y -loglevel error "${TRIM[@]}" -i raw.mov \
             -vf "scale=-2:1600,fps=30" -c:v libx264 -pix_fmt yuv420p -crf 26 -preset medium \
             -movflags +faststart -an walkthrough.mp4
           ls -la
+      # Also commit the video to the branch that ran, like ios.yml does with screenshots, so it
+      # can be fetched with git and linked from the README. [skip ci] keeps this from looping.
+      - name: Commit the video
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        working-directory: .
+        run: |
+          mkdir -p docs
+          cp walkthrough/walkthrough.mp4 docs/walkthrough.mp4
+          git add docs/walkthrough.mp4
+          git -c user.name=github-actions -c user.email=github-actions@github.com \
+            commit -m "Update walkthrough video [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase -q origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && break
+            sleep 5
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: walkthrough

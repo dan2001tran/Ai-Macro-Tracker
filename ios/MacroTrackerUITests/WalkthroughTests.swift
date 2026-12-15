@@ -63,39 +63,41 @@ final class WalkthroughTests: XCTestCase {
             pause(2)
         }
 
-        // Foods: everything logged before, re-log with one tap, search.
-        if tap(app.tabBars.buttons["Foods"]) {
-            XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))
-            pause(3)
-            tap(app.buttons["Log Greek yogurt, 2%"])
-            pause(2)
-            let search = app.searchFields.firstMatch
-            if search.waitForExistence(timeout: 3) {
-                search.tap()
-                search.typeText("chicken")
-                pause(3)
-                if app.buttons["Cancel"].exists { app.buttons["Cancel"].tap() }
-                pause(1)
-            }
-        }
-
-        // Back to Today to show the re-logged yogurt in the totals.
-        if tap(app.tabBars.buttons["Today"]) {
-            pause(4)
-        }
-
         // Settings: server, daily targets, the connector URL for claude.ai.
         if tap(app.tabBars.buttons["Settings"]) {
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
             pause(3)
-            if tap(app.buttons["Daily targets"]) {
+            if tap(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Daily targets")).firstMatch) {
                 pause(3)
                 tap(app.navigationBars.buttons.element(boundBy: 0))
                 pause(2)
             }
         }
 
-        tap(app.tabBars.buttons["Today"])
-        pause(3)
+        // Foods: everything logged before, re-logged with one tap.
+        if tap(app.tabBars.buttons["Foods"]) {
+            XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))
+            pause(3)
+            tap(app.buttons["Log Greek yogurt, 2%"])
+            pause(2)
+        }
+
+        // Today again, with the second yogurt in the totals.
+        if tap(app.tabBars.buttons["Today"]) {
+            pause(4)
+        }
+
+        // Last, search Foods. Search hides the tab bar, so nothing comes after it.
+        if tap(app.tabBars.buttons["Foods"]) {
+            pause(1)
+            let search = app.searchFields.firstMatch
+            if tap(search) {
+                search.typeText("chicken")
+                pause(4)
+            }
+        }
+
+        try String(Date().timeIntervalSince1970).write(toFile: "\(dir)/end", atomically: true, encoding: .utf8)
     }
 
     private func entry(_ name: String) -> XCUIElement {

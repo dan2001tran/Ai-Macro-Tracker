@@ -9,7 +9,7 @@ struct TodayView: View {
         NavigationStack {
             Group {
                 if let day = model.day {
-                    dayList(day)
+                    dayContent(day)
                 } else if let error = model.error {
                     ContentUnavailableView {
                         Label("Can't load this day", systemImage: "wifi.exclamationmark")
@@ -22,7 +22,9 @@ struct TodayView: View {
                     ProgressView()
                 }
             }
+            .background(GlowBackground())
             .navigationTitle(model.dateTitle)
+            .navigationSubtitle(subtitle)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarLeading) {
                     Button("Previous day", systemImage: "chevron.left") { model.shift(days: -1) }
@@ -42,102 +44,162 @@ struct TodayView: View {
         }
     }
 
-    private func dayList(_ day: Day) -> some View {
-        List {
-            Section {
+    private var subtitle: String {
+        guard let d = DayKey.date(model.date) else { return "" }
+        let date = d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        guard let n = model.day?.entries.count else { return date }
+        return "\(date) · \(n) \(n == 1 ? "entry" : "entries")"
+    }
+
+    private func dayContent(_ day: Day) -> some View {
+        ScrollView {
+            VStack(spacing: 12) {
                 if let targets = day.targets {
-                    SummaryView(totals: day.totals, targets: targets)
+                    SummaryPanel(date: day.date, totals: day.totals, targets: targets)
                 } else {
                     totalsOnly(day.totals)
                 }
+                loggedList(day)
             }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
+        }
+        .refreshable { await model.load() }
+    }
 
-            Section("Logged") {
-                if day.entries.isEmpty {
-                    ContentUnavailableView {
-                        Label("Nothing logged yet", systemImage: "fork.knife")
-                    } description: {
-                        Text("Tell Claude what you ate, or add it here.")
-                    } actions: {
-                        Button("Add Food") { editing = .add(date: day.date, prefill: nil) }
-                    }
-                    .listRowBackground(Color.clear)
-                } else {
-                    ForEach(day.entries) { entry in
-                        Button { editing = .edit(entry) } label: { EntryRow(entry: entry) }
-                            .buttonStyle(.plain)
-                    }
-                    .onDelete { offsets in
-                        let ids = offsets.map { day.entries[$0].id }
-                        Task {
-                            actionError = await model.perform { api in
-                                for id in ids { try await api.delete(id) }
+    private func loggedList(_ day: Day) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Logged")
+                Spacer()
+                Text("\(day.totals.kcal.kcalText) kcal").monospaced()
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 11)
+            Divider()
+            if day.entries.isEmpty {
+                ContentUnavailableView {
+                    Label("Nothing logged yet", systemImage: "fork.knife")
+                } description: {
+                    Text("Tell Claude what you ate, or add it here.")
+                } actions: {
+                    Button("Add Food") { editing = .add(date: day.date, prefill: nil) }
+                }
+            } else {
+                ForEach(day.entries) { entry in
+                    Button { editing = .edit(entry) } label: { EntryRow(entry: entry) }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                Task { actionError = await model.perform { api in try await api.delete(entry.id) } }
                             }
                         }
-                    }
+                    if entry.id != day.entries.last?.id { Divider().padding(.leading, 18) }
                 }
             }
         }
-        .refreshable { await model.load() }
+        .glassCard()
     }
 
     private func totalsOnly(_ t: Macros) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(t.kcal.kcalText) kcal")
-                .font(.title.weight(.semibold).monospacedDigit())
-            Text("P \(t.protein_g.macroText)  ·  C \(t.carbs_g.macroText)  ·  F \(t.fat_g.macroText) g")
+                .font(.system(.largeTitle, design: .monospaced, weight: .medium))
+            Text("\(t.protein_g.macroText)P  \(t.carbs_g.macroText)C  \(t.fat_g.macroText)F")
+                .font(.subheadline.monospaced())
                 .foregroundStyle(.secondary)
-                .font(.subheadline.monospacedDigit())
             NavigationLink("Set daily targets") { TargetsView() }
                 .font(.subheadline)
+                .tint(Theme.accent)
         }
-        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .glassCard()
     }
 }
 
-/// Calories left, then one labeled gauge per macro. Numbers carry the information; the bars just make it scannable.
-struct SummaryView: View {
+/// Calories and protein side by side, each with its standing; carbs and fat as a quiet row beneath.
+struct SummaryPanel: View {
+    var date: String
     var totals: Macros
     var targets: Macros
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            let left = targets.kcal - totals.kcal
-            VStack(alignment: .leading, spacing: 2) {
-                Text(left >= 0 ? "\(left.kcalText) kcal left" : "\((-left).kcalText) kcal over")
-                    .font(.title.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(left >= 0 ? Color.primary : Color.red)
-                Text("\(totals.kcal.kcalText) of \(targets.kcal.kcalText) eaten")
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Stat(title: "Calories", unit: "kcal", eaten: totals.kcal, target: targets.kcal,
+                     standing: .calories(eaten: totals.kcal, target: targets.kcal))
+                Divider()
+                Stat(title: "Protein", unit: "g", eaten: totals.protein_g, target: targets.protein_g,
+                     standing: .protein(eaten: totals.protein_g, target: targets.protein_g,
+                                        dayFraction: Standing.dayFraction(for: date)))
             }
-            MacroGauge(label: "Protein", eaten: totals.protein_g, target: targets.protein_g, tint: .blue)
-            MacroGauge(label: "Carbs", eaten: totals.carbs_g, target: targets.carbs_g, tint: .orange)
-            MacroGauge(label: "Fat", eaten: totals.fat_g, target: targets.fat_g, tint: .purple)
+            .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            HStack(spacing: 0) {
+                Minor(title: "Carbs", eaten: totals.carbs_g, target: targets.carbs_g)
+                Divider()
+                Minor(title: "Fat", eaten: totals.fat_g, target: targets.fat_g)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, 6)
+        .glassCard()
     }
-}
 
-struct MacroGauge: View {
-    var label: String
-    var eaten: Double
-    var target: Double
-    var tint: Color
+    private struct Stat: View {
+        var title: String
+        var unit: String
+        var eaten: Double
+        var target: Double
+        var standing: Standing
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(label).font(.subheadline.weight(.medium))
-                Spacer()
-                Text("\(eaten.macroText) / \(target.macroText) g")
-                    .font(.subheadline.monospacedDigit())
+        var body: some View {
+            let left = target - eaten
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text(title).font(.footnote).foregroundStyle(.secondary)
+                    Spacer()
+                    StandingPill(standing: standing)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(abs(left).kcalText)
+                        .font(.system(.largeTitle, design: .monospaced, weight: .medium))
+                    Text(left >= 0 ? "\(unit) left" : "\(unit) over")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.top, 12)
+                Text("\(eaten.macroText) / \(target.macroText)")
+                    .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
+                    .padding(.top, 8)
+                AccentLine(fraction: target > 0 ? eaten / target : 0)
+                    .padding(.top, 12)
             }
-            ProgressView(value: min(eaten, target), total: max(target, 1))
-                .tint(eaten > target ? .red : tint)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private struct Minor: View {
+        var title: String
+        var eaten: Double
+        var target: Double
+
+        var body: some View {
+            HStack {
+                Text(title).foregroundStyle(.secondary)
+                Spacer()
+                Text("\(eaten.macroText) / \(target.macroText)").monospaced()
+            }
+            .font(.footnote)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 
@@ -147,20 +209,19 @@ struct EntryRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.name)
-                Text(servingText)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Text(entry.name).font(.subheadline.weight(.medium))
+                Text(servingText).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text("\(entry.eaten.kcal.kcalText) kcal")
-                    .monospacedDigit()
+                Text(entry.eaten.kcal.kcalText).font(.subheadline.monospaced())
                 Text("\(entry.eaten.protein_g.macroText)P \(entry.eaten.carbs_g.macroText)C \(entry.eaten.fat_g.macroText)F")
-                    .font(.caption.monospacedDigit())
+                    .font(.caption2.monospaced())
                     .foregroundStyle(.secondary)
             }
         }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 11)
         .contentShape(Rectangle())
     }
 

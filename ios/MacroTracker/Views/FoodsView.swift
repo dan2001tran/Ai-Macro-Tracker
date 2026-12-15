@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Everything logged before, most-logged first. Swipe to log one serving again; tap to adjust first.
+/// Everything logged before, most-logged first. The plus logs one serving again; tap a row to adjust first.
 struct FoodsView: View {
     @Environment(AppModel.self) private var model
     @State private var foods: [SavedFood] = []
@@ -25,19 +25,32 @@ struct FoodsView: View {
                     ContentUnavailableView(
                         query.isEmpty ? "No saved foods yet" : "No matches",
                         systemImage: "list.bullet.rectangle",
-                        description: Text(query.isEmpty ? "Anything you log shows up here so you can log it again in one swipe." : "Try a shorter search.")
+                        description: Text(query.isEmpty ? "Anything you log shows up here so you can log it again with one tap." : "Try a shorter search.")
                     )
                 } else {
-                    List(foods) { food in
-                        Button { editing = .add(date: model.date, prefill: food) } label: { FoodRow(food: food) }
-                            .buttonStyle(.plain)
-                            .swipeActions(edge: .trailing) {
-                                Button("Log", systemImage: "plus") { Task { await log(food) } }
-                                    .tint(.accentColor)
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(foods) { food in
+                                HStack(spacing: 12) {
+                                    Button { editing = .add(date: model.date, prefill: food) } label: { FoodRow(food: food) }
+                                        .buttonStyle(.plain)
+                                    Button("Log \(food.name)", systemImage: "plus") { Task { await log(food) } }
+                                        .labelStyle(.iconOnly)
+                                        .buttonStyle(.glass)
+                                        .tint(Theme.accent)
+                                }
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 10)
+                                if food.id != foods.last?.id { Divider().padding(.leading, 18) }
                             }
+                        }
+                        .glassCard()
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 20)
                     }
                 }
             }
+            .background(GlowBackground())
             .navigationTitle("Foods")
             .searchable(text: $query, prompt: "Search foods you've eaten")
             .task(id: query) { await load() }
@@ -76,16 +89,14 @@ struct FoodRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(food.name)
-                Text(food.serving.isEmpty ? "1 serving" : food.serving)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Text(food.name).font(.subheadline.weight(.medium))
+                Text(food.serving.isEmpty ? "1 serving" : food.serving).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text("\(food.kcal.kcalText) kcal").monospacedDigit()
+                Text(food.kcal.kcalText).font(.subheadline.monospaced())
                 Text("\(food.protein_g.macroText)P \(food.carbs_g.macroText)C \(food.fat_g.macroText)F")
-                    .font(.caption.monospacedDigit())
+                    .font(.caption2.monospaced())
                     .foregroundStyle(.secondary)
             }
         }

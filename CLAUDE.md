@@ -10,7 +10,7 @@ model API.
   - MCP (Streamable HTTP) at `/mcp/<token>`, added to claude.ai as a custom
     connector. Claude estimates macros and calls `log_food` etc.
   - JSON REST at `/api/*` with `Authorization: Bearer <token>`, used by the iOS app.
-- `ios/`: SwiftUI app, iOS 18+. Reads/writes the server; shows today's totals
+- `ios/`: SwiftUI app, iOS 26+ (Liquid Glass; visual system in `Views/Theme.swift`, direction in `.impeccable/briefs/today.md`). Reads/writes the server; shows today's totals
   against targets, lets the user edit entries and re-log saved foods.
 - `.github/workflows/`: macOS runner builds the iOS app and runs tests.
 

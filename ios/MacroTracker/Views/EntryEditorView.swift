@@ -61,10 +61,18 @@ struct EntryEditorView: View {
                 Section("Note") {
                     TextField("Optional", text: $note, axis: .vertical)
                 }
+                if case .edit(let e) = mode {
+                    Section {
+                        Button("Delete Entry", role: .destructive) { Task { await delete(e.id) } }
+                            .disabled(saving)
+                    }
+                }
                 if let error {
                     Section { Text(error).foregroundStyle(.red) }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(GlowBackground())
             .navigationTitle(isEdit ? "Edit Entry" : "Add Food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -124,6 +132,13 @@ struct EntryEditorView: View {
                 _ = try await api.update(e.id, input)
             }
         }
+        if error == nil { dismiss() }
+    }
+
+    private func delete(_ id: Int) async {
+        saving = true
+        defer { saving = false }
+        error = await model.perform { api in try await api.delete(id) }
         if error == nil { dismiss() }
     }
 }

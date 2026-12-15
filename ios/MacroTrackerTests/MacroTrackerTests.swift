@@ -47,3 +47,20 @@ import Testing
     s.token = ""
     #expect(API.fromSettings(s) == nil)
 }
+
+@Test func standingFollowsTargetAndPace() {
+    #expect(Standing.calories(eaten: 1424, target: 2300) == .onTrack)
+    #expect(Standing.calories(eaten: 2400, target: 2300) == .over)
+    #expect(Standing.protein(eaten: 96, target: 180, dayFraction: 0.95) == .behind)
+    #expect(Standing.protein(eaten: 96, target: 180, dayFraction: 0.5) == .onTrack)
+    #expect(Standing.protein(eaten: 180, target: 180, dayFraction: 0.2) == .done)
+    #expect(Standing.protein(eaten: 0, target: 0, dayFraction: 1) == .onTrack)
+}
+
+@Test func dayFractionIsOneForPastDaysAndClockBasedToday() {
+    let cal = Calendar.current
+    let noon = cal.date(bySettingHour: 12, minute: 0, second: 0, of: .now)!
+    #expect(Standing.dayFraction(for: "2000-01-01", now: noon) == 1)
+    #expect(Standing.dayFraction(for: "2999-01-01", now: noon) == 0)
+    #expect(abs(Standing.dayFraction(for: DayKey.string(noon), now: noon) - 0.375) < 0.001)
+}

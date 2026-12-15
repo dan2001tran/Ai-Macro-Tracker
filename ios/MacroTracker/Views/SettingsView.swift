@@ -14,6 +14,8 @@ struct SettingsView: View {
                 }
                 ConnectorSection(serverURL: settings.serverURL, token: settings.token)
             }
+            .scrollContentBackground(.hidden)
+            .background(GlowBackground())
             .navigationTitle("Settings")
         }
     }
@@ -32,6 +34,8 @@ struct SetupView: View {
             }
             ServerSection(serverURL: $settings.serverURL, token: $settings.token)
         }
+        .scrollContentBackground(.hidden)
+        .background(GlowBackground())
         .navigationTitle("Connect Server")
     }
 }
@@ -115,6 +119,8 @@ struct TargetsView: View {
                 Section { Text(error).foregroundStyle(.red) }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(GlowBackground())
         .navigationTitle("Daily Targets")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

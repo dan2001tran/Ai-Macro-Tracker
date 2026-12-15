@@ -8,7 +8,7 @@ World: "Linear glass" (seed:ef84ccd28fd60173, re-roll 1). Platform: iOS 26, Swif
 |---|---|
 | Accent | `Color.indigo` (progress hairline, selected tab, buttons, links) |
 | Ground | `systemGroupedBackground` with one indigo radial glow (30%) at the top-left |
-| Container | Liquid Glass, `.glassEffect(.regular)` in a 22 pt rounded rect; hairline `Divider` between cells |
+| Container | Liquid Glass with depth, `liquidGlass(in:)` (or `glassCard()` for the 22 pt rounded rect): `.glassEffect(.regular)` plus a bright top edge, a faint accent shade along the bottom and a close and a far shadow; hairline `Divider` between cells. Selected or primary accent fills use `Shape.gem()`, a raised accent with a highlight edge |
 | Words | SF, system text styles only (Dynamic Type) |
 | Figures | SF Mono via `.monospaced()`; large title medium for the two priorities |
 | Standing | green On track / Done, orange Behind, red Over; pills at 14% tint |

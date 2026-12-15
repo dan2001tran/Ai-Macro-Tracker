@@ -117,7 +117,7 @@ struct FormButton: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(role == .destructive ? Color.red : Theme.accent)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .liquidGlass(in: .capsule, interactive: true)
     }
 }
 

@@ -7,10 +7,20 @@ set -euo pipefail
 name="CI iPhone"
 devices=$(xcrun simctl list devices available -j)
 
-# Newest iOS runtime that has devices (numeric sort on the version in the key, so 26.10 > 26.2).
-runtime=$(xcrun simctl list runtimes available -j \
-  | jq -r '[.runtimes[] | select(.platform == "iOS")] | sort_by(.version | [scan("[0-9]+") | tonumber]) | last | .identifier // empty')
-test -n "$runtime" || { echo "::error::No iOS simulator runtime is installed" >&2; exit 1; }
+# The app's iOS deployment target, from ios/project.yml (deploymentTarget: iOS: "26.0").
+min=$(awk '/deploymentTarget:/ {f=1; next} f && /iOS:/ {gsub(/[^0-9.]/, "", $2); print $2; exit}' \
+  "$(dirname "$0")/../../ios/project.yml")
+test -n "$min" || { echo "::error::No iOS deploymentTarget in ios/project.yml" >&2; exit 1; }
+
+# Newest installed iOS runtime that can run the app (numeric version compare, so 26.10 > 26.2).
+runtime=$(xcrun simctl list runtimes available -j | jq -r --arg min "$min" '
+  def v: [scan("[0-9]+") | tonumber];
+  [.runtimes[] | select(.platform == "iOS" and (.version | v) >= ($min | v))]
+  | sort_by(.version | v) | last | .identifier // empty')
+if [ -z "$runtime" ]; then
+  echo "::error::No iOS simulator runtime for iOS $min or newer is installed on this Mac. Install one in Xcode > Settings > Components, or run: xcodebuild -downloadPlatform iOS" >&2
+  exit 1
+fi
 
 udid=$(jq -r --arg r "$runtime" --arg n "$name" '.devices[$r] // [] | map(select(.name == $n)) | .[0].udid // empty' <<< "$devices")
 

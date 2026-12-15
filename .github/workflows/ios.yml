@@ -62,6 +62,7 @@ jobs:
             xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
             xcrun simctl ui "$UDID" appearance $appearance
             TEST_RUNNER_SCREENSHOT_DIR="$GITHUB_WORKSPACE/docs/screenshots/$appearance" xcodebuild test -quiet \
+              -resultBundlePath "$RUNNER_TEMP/$appearance.xcresult" \
               -project MacroTracker.xcodeproj \
               -scheme MacroTracker \
               -destination "id=$UDID" \
@@ -69,7 +70,15 @@ jobs:
           done
           ls -R "$GITHUB_WORKSPACE/docs/screenshots"
       # Keep the screenshots on every run, so a pull request's look can be checked before it merges.
+      # -quiet hides why a test failed, so print the failures from the result bundle.
+      - name: Show test failures
+        if: failure()
+        run: |
+          for r in "$RUNNER_TEMP"/*.xcresult; do
+            xcrun xcresulttool get test-results summary --path "$r" --compact || true
+          done
       - name: Upload screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: screenshots

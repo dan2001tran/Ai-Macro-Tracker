@@ -26,6 +26,7 @@ struct EntryEditorView: View {
     @State private var carbs: Double?
     @State private var fat: Double?
     @State private var note = ""
+    @State private var meal = Meal.at()
     @State private var saving = false
     @State private var error: String?
     @State private var confirmingDelete = false
@@ -41,6 +42,9 @@ struct EntryEditorView: View {
                 VStack(spacing: 12) {
                     TextInput(label: "Food", text: $name, prompt: "e.g. Greek yogurt", font: .title3.weight(.semibold))
                     TextInput(label: "Serving", text: $serving, prompt: "e.g. 1 sandwich (~250g)")
+                }
+                FieldGroup("Meal") {
+                    GlassSegments(options: Meal.allCases, selection: $meal, title: \.title)
                 }
                 FieldGroup("Per serving") {
                     MacroInputs(kcal: $kcal, protein: $protein, carbs: $carbs, fat: $fat)
@@ -92,6 +96,7 @@ struct EntryEditorView: View {
             name = e.name; serving = e.serving; quantity = e.quantity
             kcal = e.kcal; protein = e.protein_g; carbs = e.carbs_g; fat = e.fat_g
             note = e.note ?? ""
+            meal = e.group
         }
     }
 
@@ -103,7 +108,7 @@ struct EntryEditorView: View {
         let date: String? = if case .add(let d, _) = mode { d } else { nil }
         let input = EntryInput(name: name.trimmingCharacters(in: .whitespaces), serving: serving.trimmingCharacters(in: .whitespaces),
                                quantity: quantity, kcal: kcal, protein_g: protein, carbs_g: carbs, fat_g: fat,
-                               note: trimmedNote.isEmpty ? nil : trimmedNote, date: date)
+                               note: trimmedNote.isEmpty ? nil : trimmedNote, date: date, meal: meal)
         let mode = mode
         error = await model.perform { api in
             switch mode {

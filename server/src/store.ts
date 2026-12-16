@@ -13,6 +13,13 @@ export const dateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD")
   .describe("Day to log against, YYYY-MM-DD. Omit for today.");
 export const idSchema = z.number().int().positive().describe("Entry id");
+export const mealSchema = z
+  .enum(["breakfast", "lunch", "dinner", "snack"])
+  .describe(
+    "Which meal this was. Set it from what the user says ('for breakfast', 'my lunch', 'a snack'); " +
+      "otherwise from the time of day they ate it. Omit to use the current local time.",
+  );
+export type Meal = z.infer<typeof mealSchema>;
 
 export const logFoodShape = {
   name: z.string().trim().min(1).max(120).describe("Short food name, e.g. 'Banh mi, grilled pork'"),
@@ -20,6 +27,7 @@ export const logFoodShape = {
   quantity: z.number().positive().max(100).default(1).describe("How many servings were eaten"),
   ...macroShape,
   note: z.string().trim().max(500).optional().describe("Optional context, e.g. where it came from or how it was estimated"),
+  meal: mealSchema.optional(),
   date: dateSchema.optional(),
 };
 export const updateEntryShape = {
@@ -32,6 +40,7 @@ export const updateEntryShape = {
   carbs_g: grams.optional(),
   fat_g: grams.optional(),
   note: z.string().trim().max(500).nullable().optional(),
+  meal: mealSchema.optional(),
   date: dateSchema.optional(),
 };
 // Daily goals. Calories are not set on their own: they are worked out from the macros, so the
@@ -55,6 +64,7 @@ export type Entry = {
   carbs_g: number;
   fat_g: number;
   note: string | null;
+  meal: Meal;
   created_at: string;
 };
 export type Macros = { kcal: number; protein_g: number; carbs_g: number; fat_g: number };
@@ -65,6 +75,12 @@ export class NotFound extends Error {}
 export function todayIn(timeZone: string): string {
   // en-CA formats as YYYY-MM-DD.
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+// Default meal from the local hour; same cut-offs as the backfill in migrations/0002_meal.sql.
+export function mealAt(timeZone: string, now = new Date()): Meal {
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(now));
+  return hour < 11 ? "breakfast" : hour < 16 ? "lunch" : hour < 21 ? "dinner" : "snack";
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -110,13 +126,13 @@ export class Store {
     return e;
   }
 
-  async logFood(input: z.output<z.ZodObject<typeof logFoodShape>> & { date: string }): Promise<Entry> {
+  async logFood(input: z.output<z.ZodObject<typeof logFoodShape>> & { date: string; meal: Meal }): Promise<Entry> {
     const e = await this.db
       .prepare(
-        `INSERT INTO entries (date, name, serving, quantity, kcal, protein_g, carbs_g, fat_g, note)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+        `INSERT INTO entries (date, name, serving, quantity, kcal, protein_g, carbs_g, fat_g, note, meal)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
       )
-      .bind(input.date, input.name, input.serving, input.quantity, input.kcal, input.protein_g, input.carbs_g, input.fat_g, input.note ?? null)
+      .bind(input.date, input.name, input.serving, input.quantity, input.kcal, input.protein_g, input.carbs_g, input.fat_g, input.note ?? null, input.meal)
       .first<Entry>();
     return e!;
   }

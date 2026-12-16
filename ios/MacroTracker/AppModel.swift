@@ -23,8 +23,7 @@ final class AppModel {
     }
 
     func shift(days: Int) {
-        guard let d = DayKey.date(date) else { return }
-        date = DayKey.string(Calendar.current.date(byAdding: .day, value: days, to: d) ?? d)
+        date = DayKey.shifted(date, by: days)
         day = nil
         Task { await load() }
     }
@@ -41,13 +40,7 @@ final class AppModel {
         }
     }
 
-    var dateTitle: String {
-        guard let d = DayKey.date(date) else { return date }
-        if Calendar.current.isDateInToday(d) { return "Today" }
-        if Calendar.current.isDateInYesterday(d) { return "Yesterday" }
-        if Calendar.current.isDateInTomorrow(d) { return "Tomorrow" }
-        return d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
-    }
+    var dateTitle: String { DayKey.title(date) }
 }
 
 extension Double {

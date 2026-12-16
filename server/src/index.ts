@@ -49,6 +49,11 @@ async function api(request: Request, url: URL, store: Store, timeZone: string): 
     const date = dateSchema.optional().parse(url.searchParams.get("date") ?? undefined) ?? todayIn(timeZone);
     return json(await store.getDay(date));
   }
+  if (path === "/days" && method === "GET") {
+    const from = dateSchema.parse(url.searchParams.get("from"));
+    const to = dateSchema.optional().parse(url.searchParams.get("to") ?? undefined) ?? todayIn(timeZone);
+    return json(await store.getDays(from, to));
+  }
   if (path === "/entries" && method === "POST") {
     const input = LogFood.parse(await request.json());
     return json(await store.logFood({ ...input, date: input.date ?? todayIn(timeZone) }), 201);

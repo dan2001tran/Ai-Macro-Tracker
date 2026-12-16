@@ -85,6 +85,23 @@ test("REST: targets, log, totals, update, search, delete", async () => {
   assert.equal((await api("GET", "/day?date=2026-01-05")).body.entries.length, 1);
 });
 
+test("REST: days lists logged days in range, newest first", async () => {
+  const food = { name: "Rice", serving: "1 cup", kcal: 200, protein_g: 4, carbs_g: 45, fat_g: 0.5 };
+  await api("POST", "/entries", { ...food, date: "2026-02-01" });
+  await api("POST", "/entries", { ...food, date: "2026-02-03", quantity: 1.5 });
+  await api("POST", "/entries", { ...food, date: "2026-02-03" });
+  await api("POST", "/entries", { ...food, date: "2026-02-09" });
+
+  const r = await api("GET", "/days?from=2026-02-01&to=2026-02-05");
+  assert.equal(r.status, 200);
+  assert.equal(r.body.targets.kcal, 2230);
+  assert.deepEqual(r.body.days.map((d) => d.date), ["2026-02-03", "2026-02-01"]);
+  assert.ok(r.body.first <= "2026-02-01");
+  assert.equal(r.body.days[0].count, 2);
+  assert.deepEqual(r.body.days[0].totals, { kcal: 500, protein_g: 10, carbs_g: 112.5, fat_g: 1.3 });
+  assert.equal((await api("GET", "/days")).status, 400);
+});
+
 test("MCP: initialize, list tools, log_food, get_day", async () => {
   let id = 0;
   const rpc = async (method, params) => {

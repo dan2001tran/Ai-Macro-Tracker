@@ -43,9 +43,6 @@ struct EntryEditorView: View {
                     TextInput(label: "Food", text: $name, prompt: "e.g. Greek yogurt", font: .title3.weight(.semibold))
                     TextInput(label: "Serving", text: $serving, prompt: "e.g. 1 sandwich (~250g)")
                 }
-                FieldGroup("Meal") {
-                    GlassSegments(options: Meal.allCases, selection: $meal, title: \.title)
-                }
                 FieldGroup("Per serving") {
                     MacroInputs(kcal: $kcal, protein: $protein, carbs: $carbs, fat: $fat)
                 }
@@ -57,6 +54,10 @@ struct EntryEditorView: View {
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 4)
                     }
+                }
+                // Below the numbers: above them it pushed protein, carbs and fat under the keyboard.
+                FieldGroup("Meal") {
+                    GlassSegments(options: Meal.allCases, selection: $meal, title: \.title)
                 }
                 TextInput(label: "Note", text: $note, prompt: "Optional", axis: .vertical)
                 if case .edit(let e) = mode {

@@ -46,6 +46,7 @@ final class WalkthroughTests: XCTestCase {
             }
             focus(app.textFields["Food"])
             pause(2)
+            if tap(app.buttons["Lunch"]) { pause(2) }
             saveOrCancel()
             pause(4)
         }
@@ -55,6 +56,19 @@ final class WalkthroughTests: XCTestCase {
             pause(3)
             tap(app.navigationBars.buttons["Next day"])
             pause(2)
+        }
+
+        // History: earlier days as a list, then the month calendar, then one day opened.
+        if tap(app.tabBars.buttons["History"]) {
+            pause(3)
+            if tap(app.navigationBars["History"].buttons["Calendar"]) {
+                pause(3)
+                if tap(app.buttons["Yesterday"]) {
+                    pause(3)
+                    tap(app.navigationBars.buttons.element(boundBy: 0))
+                    pause(2)
+                }
+            }
         }
 
         // Settings: server, daily targets, the connector URL for claude.ai.

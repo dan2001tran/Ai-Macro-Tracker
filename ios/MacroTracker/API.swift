@@ -31,6 +31,10 @@ struct API: Sendable {
         try await send("GET", "/api/day", query: [("date", date)])
     }
 
+    func days(from: String, to: String) async throws -> DaysResponse {
+        try await send("GET", "/api/days", query: [("from", from), ("to", to)])
+    }
+
     func create(_ input: EntryInput) async throws -> Entry {
         try await send("POST", "/api/entries", body: JSONEncoder().encode(input))
     }

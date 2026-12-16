@@ -94,8 +94,8 @@ struct FoodRow: View {
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Text(food.kcal.kcalText).font(.subheadline.monospaced())
-                Text("\(food.protein_g.macroText)P \(food.carbs_g.macroText)C \(food.fat_g.macroText)F")
-                    .font(.caption2.monospaced())
+                MacroSplit(protein: food.protein_g, carbs: food.carbs_g, fat: food.fat_g)
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
             }
         }

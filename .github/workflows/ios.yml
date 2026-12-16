@@ -50,6 +50,13 @@ jobs:
           api POST /entries "{\"date\":\"$today\",\"name\":\"Banh mi, grilled pork\",\"serving\":\"1 sandwich (~250g)\",\"kcal\":560,\"protein_g\":24,\"carbs_g\":62,\"fat_g\":22}"
           api POST /entries "{\"date\":\"$today\",\"name\":\"Grilled chicken thighs\",\"serving\":\"100g cooked\",\"quantity\":1.5,\"kcal\":209,\"protein_g\":26,\"carbs_g\":0,\"fat_g\":11}"
           api POST /entries "{\"date\":\"$today\",\"name\":\"Greek yogurt, 2%\",\"serving\":\"170g cup\",\"kcal\":130,\"protein_g\":15,\"carbs_g\":6,\"fat_g\":4}"
+          # Earlier days for History: one on track, one over on calories, one behind on protein.
+          past() { date -v-"$1"d +%F; }
+          api POST /entries "{\"date\":\"$(past 1)\",\"name\":\"Chicken burrito bowl\",\"serving\":\"1 bowl\",\"kcal\":980,\"protein_g\":72,\"carbs_g\":104,\"fat_g\":28}"
+          api POST /entries "{\"date\":\"$(past 1)\",\"name\":\"Salmon, rice and greens\",\"serving\":\"1 plate\",\"kcal\":1150,\"protein_g\":104,\"carbs_g\":110,\"fat_g\":36}"
+          api POST /entries "{\"date\":\"$(past 2)\",\"name\":\"Pepperoni pizza\",\"serving\":\"1 slice\",\"quantity\":4,\"kcal\":300,\"protein_g\":13,\"carbs_g\":34,\"fat_g\":12}"
+          api POST /entries "{\"date\":\"$(past 2)\",\"name\":\"Protein shake\",\"serving\":\"1 bottle\",\"kcal\":160,\"protein_g\":30,\"carbs_g\":5,\"fat_g\":3}"
+          api POST /entries "{\"date\":\"$(past 4)\",\"name\":\"Pad thai\",\"serving\":\"1 plate\",\"kcal\":1400,\"protein_g\":48,\"carbs_g\":180,\"fat_g\":52}"
       - name: Build, test, and capture screenshots
         # TEST_RUNNER_* must be in xcodebuild's environment (not arguments) to reach the test runner.
         env:
@@ -63,12 +70,27 @@ jobs:
             xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
             xcrun simctl ui "$UDID" appearance $appearance
             TEST_RUNNER_SCREENSHOT_DIR="$GITHUB_WORKSPACE/docs/screenshots/$appearance" xcodebuild test -quiet \
+              -resultBundlePath "$RUNNER_TEMP/$appearance.xcresult" \
               -project MacroTracker.xcodeproj \
               -scheme MacroTracker \
               -destination "id=$UDID" \
               CODE_SIGNING_ALLOWED=NO
           done
           ls -R "$GITHUB_WORKSPACE/docs/screenshots"
+      # -quiet hides why a test failed, so print the failures from the result bundle.
+      - name: Show test failures
+        if: failure()
+        run: |
+          for r in "$RUNNER_TEMP"/*.xcresult; do
+            xcrun xcresulttool get test-results summary --path "$r" --compact || true
+          done
+      # Keep the screenshots on every run, so a pull request's look can be checked before it merges.
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: docs/screenshots
       # Commit the screenshots so they show in the README. This push can't start another run:
       # pushes made with GITHUB_TOKEN never trigger workflows, and docs/ is outside every path
       # filter. No [skip ci] in the message: a squash merge copies it into main's commit, and

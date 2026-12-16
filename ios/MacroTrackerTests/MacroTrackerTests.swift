@@ -77,3 +77,37 @@ import Testing
     let afterTen = cal.date(bySettingHour: 22, minute: 30, second: 0, of: .now)!
     #expect(Standing.dayFraction(for: DayKey.string(afterTen), now: afterTen) == 1)
 }
+
+@Test func decodesDaysPayloadFromServer() throws {
+    let json = """
+    {"targets":{"kcal":2300,"protein_g":180,"carbs_g":240,"fat_g":75},
+     "days":[{"date":"2026-02-03","count":2,"totals":{"kcal":500,"protein_g":10,"carbs_g":112.5,"fat_g":1.3}}],
+     "first":"2025-11-20"}
+    """
+    let response = try JSONDecoder().decode(DaysResponse.self, from: Data(json.utf8))
+    #expect(response.targets?.kcal == 2300)
+    #expect(response.days.first?.id == "2026-02-03")
+    #expect(response.days.first?.totals.carbs_g == 112.5)
+    #expect(response.first == "2025-11-20")
+    let none = try JSONDecoder().decode(DaysResponse.self, from: Data(#"{"targets":null,"days":[]}"#.utf8))
+    #expect(none.targets == nil && none.days.isEmpty && none.first == nil)
+}
+
+@Test func dayKeysShiftAndName() {
+    #expect(DayKey.shifted("2026-03-01", by: -1) == "2026-02-28")
+    #expect(DayKey.shifted("2026-12-31", by: 1) == "2027-01-01")
+    let today = DayKey.string(.now)
+    #expect(DayKey.title(today) == "Today")
+    #expect(DayKey.title(DayKey.shifted(today, by: -1)) == "Yesterday")
+    #expect(DayKey.subtitle(today, entries: 1).hasSuffix("1 entry"))
+}
+
+@Test func daySummaryStandingPicksTheWorst() {
+    let targets = Macros(kcal: 2300, protein_g: 180, carbs_g: 240, fat_g: 75)
+    func day(_ kcal: Double, _ protein: Double) -> DaySummary {
+        DaySummary(date: "2000-01-01", count: 1, totals: Macros(kcal: kcal, protein_g: protein, carbs_g: 0, fat_g: 0))
+    }
+    #expect(day(2000, 170).overallStanding(targets) == .onTrack)
+    #expect(day(2000, 60).overallStanding(targets) == .behind)
+    #expect(day(2600, 60).overallStanding(targets) == .over)
+}

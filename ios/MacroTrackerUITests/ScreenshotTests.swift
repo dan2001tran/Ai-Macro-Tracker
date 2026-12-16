@@ -29,6 +29,20 @@ final class ScreenshotTests: XCTestCase {
         save(app, "2b-edit-entry", in: dir)
         app.buttons["Cancel"].tap()
 
+        app.tabBars.buttons["History"].tap()
+        XCTAssertTrue(app.navigationBars["History"].waitForExistence(timeout: 5))
+        let list = app.navigationBars["History"].buttons["List"]
+        if list.exists { list.tap() }
+        XCTAssertTrue(app.buttons["day-row"].firstMatch.waitForExistence(timeout: 10), "History did not load")
+        save(app, "5-history-list", in: dir)
+        app.navigationBars["History"].buttons["Calendar"].tap()
+        sleep(1)
+        save(app, "6-history-calendar", in: dir)
+        app.buttons["day-row"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Logged"].waitForExistence(timeout: 10))
+        save(app, "7-history-day", in: dir)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
         app.tabBars.buttons["Foods"].tap()
         XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))
         save(app, "3-foods", in: dir)

@@ -120,6 +120,30 @@ export class Store {
     return { date, targets, totals: t, remaining, entries: entries.results };
   }
 
+  // Days in [from, to] that have entries, newest first, with their totals. Targets are
+  // current, not historical: there is one targets row.
+  async getDays(from: string, to: string) {
+    const [rows, targets, earliest] = await Promise.all([
+      this.db
+        .prepare(
+          `SELECT date, SUM(kcal * quantity) AS kcal, SUM(protein_g * quantity) AS protein_g,
+             SUM(carbs_g * quantity) AS carbs_g, SUM(fat_g * quantity) AS fat_g, COUNT(*) AS count
+           FROM entries WHERE date BETWEEN ? AND ? GROUP BY date ORDER BY date DESC`,
+        )
+        .bind(from, to)
+        .all<Macros & { date: string; count: number }>(),
+      this.getTargets(),
+      this.db.prepare("SELECT MIN(date) AS date FROM entries").first<{ date: string | null }>(),
+    ]);
+    const days = rows.results.map((r) => ({
+      date: r.date,
+      count: r.count,
+      totals: { kcal: round1(r.kcal), protein_g: round1(r.protein_g), carbs_g: round1(r.carbs_g), fat_g: round1(r.fat_g) },
+    }));
+    // first: the earliest day anything was logged, so a client knows whether older days exist.
+    return { targets, days, first: earliest?.date ?? null };
+  }
+
   async getEntry(id: number): Promise<Entry> {
     const e = await this.db.prepare("SELECT * FROM entries WHERE id = ?").bind(id).first<Entry>();
     if (!e) throw new NotFound(`No entry with id ${id}`);

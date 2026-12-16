@@ -139,11 +139,13 @@ enum Standing: Equatable {
 
 struct StandingPill: View {
     var standing: Standing
+    /// Words in place of the standing's own label, such as "Protein behind" in a list of days.
+    var text: String? = nil
 
     var body: some View {
         HStack(spacing: 4) {
             Circle().frame(width: 5, height: 5)
-            Text(standing.label)
+            Text(text ?? standing.label)
         }
         .font(.caption2.weight(.semibold))
         .foregroundStyle(standing.tint)

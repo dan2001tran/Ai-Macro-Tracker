@@ -23,6 +23,7 @@ struct RootView: View {
         if settings.isConfigured {
             TabView {
                 Tab("Today", systemImage: "fork.knife") { TodayView() }
+                Tab("History", systemImage: "calendar") { HistoryView() }
                 Tab("Foods", systemImage: "list.bullet.rectangle") { FoodsView() }
                 Tab("Settings", systemImage: "gearshape") { SettingsView() }
             }

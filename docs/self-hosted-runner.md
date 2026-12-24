@@ -3,8 +3,8 @@
 The iOS build/test job (`ios.yml`) and the walkthrough video (`walkthrough.yml`) run on Dan's
 MacBook Pro, registered with this repo as a self-hosted GitHub Actions runner. They ask for
 `runs-on: [self-hosted, macOS, ARM64]`; the runner gets those three labels by itself.
-TestFlight (`testflight.yml`) stays on a GitHub-hosted Mac: it signs with Apple certificates
-and would otherwise write signing keys into Dan's login keychain, and it only runs for main.
+The TestFlight upload (`testflight.yml`, main only) runs there too since PR 36; it writes the
+App Store Connect key under `RUNNER_TEMP` and deletes it at the end.
 
 The jobs assume only Xcode. `.github/actions/mac-tools` points `DEVELOPER_DIR` at
 `/Applications/Xcode*.app` when `xcode-select` doesn't, downloads a pinned xcodegen (and, for

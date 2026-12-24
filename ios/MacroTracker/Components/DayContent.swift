@@ -15,9 +15,9 @@ struct DayContent: View {
             } else {
                 TotalsCard(totals: day.totals)
             }
-            FormSection {
-                CaptionRow("Logged") { Text("\(day.totals.kcal.kcalText) kcal") }
-                if day.entries.isEmpty {
+            if day.entries.isEmpty {
+                FormSection {
+                    CaptionRow("Logged") { Text("\(day.totals.kcal.kcalText) kcal") }
                     ContentUnavailableView {
                         Label("Nothing logged yet", systemImage: "fork.knife")
                     } description: {
@@ -25,13 +25,24 @@ struct DayContent: View {
                     } actions: {
                         FormButton("Add Food", action: onAdd)
                     }
-                } else {
-                    ForEach(day.entries) { entry in
-                        Button { onEdit(entry) } label: { EntryRow(entry: entry) }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                Button("Delete", systemImage: "trash", role: .destructive) { onDelete(entry) }
-                            }
+                }
+            } else {
+                CaptionRow("Logged", loose: true) { Text("\(day.totals.kcal.kcalText) kcal") }
+                ForEach(day.meals) { group in
+                    FormSection {
+                        CaptionRow(group.meal.title) {
+                            Text("\(group.totals.kcal.kcalText) · \(group.totals.protein_g.macroText)P")
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(group.meal.title), \(group.totals.kcal.kcalText) calories, \(group.totals.protein_g.macroText) grams protein")
+                        .accessibilityAddTraits(.isHeader)
+                        ForEach(group.entries) { entry in
+                            Button { onEdit(entry) } label: { EntryRow(entry: entry) }
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button("Delete", systemImage: "trash", role: .destructive) { onDelete(entry) }
+                                }
+                        }
                     }
                 }
             }

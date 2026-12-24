@@ -79,7 +79,7 @@ struct FoodsView: View {
 
     private func log(_ food: SavedFood) async {
         let input = EntryInput(name: food.name, serving: food.serving, quantity: 1, kcal: food.kcal,
-                               protein_g: food.protein_g, carbs_g: food.carbs_g, fat_g: food.fat_g, note: nil, date: model.date)
+                               protein_g: food.protein_g, carbs_g: food.carbs_g, fat_g: food.fat_g, note: nil, date: model.date, meal: .at())
         actionError = await model.perform { api in _ = try await api.create(input) }
         if actionError == nil { await load() }
     }

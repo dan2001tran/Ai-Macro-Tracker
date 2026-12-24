@@ -7,8 +7,9 @@ model API.
 ## Architecture
 
 - `server/`: Cloudflare Worker + D1. Exposes the same operations two ways:
-  - MCP (Streamable HTTP) at `/mcp/<token>`, added to claude.ai as a custom
-    connector. Claude estimates macros and calls `log_food` etc.
+  - MCP (Streamable HTTP) at `/mcp` with `Authorization: Bearer <token>`, added to
+    claude.ai as a custom connector with that request header. Claude estimates macros
+    and calls `log_food` etc. `/mcp/<token>` is legacy, still works, to be removed.
   - JSON REST at `/api/*` with `Authorization: Bearer <token>`, used by the iOS app.
 - `ios/`: SwiftUI app, iOS 26+ (Liquid Glass; visual system in `Components/Theme.swift`, direction in `.impeccable/briefs/today.md`). Reads/writes the server; shows today's totals
   against targets, lets the user edit entries and re-log saved foods.

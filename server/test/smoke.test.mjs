@@ -163,3 +163,61 @@ test("MCP: initialize, list tools, log_food, get_day", async () => {
   const missing = await rpc("tools/call", { name: "delete_entry", arguments: { id: 99999 } });
   assert.equal(missing.isError, true);
 });
+
+const mcpPost = (path, headers = {}, method = "initialize") =>
+  fetch(BASE + path, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method,
+      params: method === "initialize" ? { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } } : {},
+    }),
+  });
+
+test("MCP: /mcp accepts the token in the Authorization header", async () => {
+  const authorization = `Bearer ${TOKEN}`;
+  const init = await mcpPost("/mcp", { authorization });
+  assert.equal(init.status, 200);
+  assert.equal((await init.json()).result.serverInfo.name, "macro-tracker");
+
+  const tools = await mcpPost("/mcp", { authorization }, "tools/list");
+  assert.equal(tools.status, 200);
+  assert.equal((await tools.json()).result.tools.length, 6);
+});
+
+test("MCP: /mcp rejects anything but the exact bearer header", async () => {
+  const cases = {
+    "missing header": ["/mcp"],
+    "wrong token": ["/mcp", "Bearer nope"],
+    "same-length wrong token": ["/mcp", `Bearer ${"x".repeat(TOKEN.length)}`],
+    "prefix of the token": ["/mcp", `Bearer ${TOKEN.slice(0, -1)}`],
+    "longer than the token": ["/mcp", `Bearer ${TOKEN}x`],
+    "Basic scheme": ["/mcp", `Basic ${TOKEN}`],
+    "no scheme": ["/mcp", TOKEN],
+    "empty bearer value": ["/mcp", "Bearer "],
+    "token only in the query": [`/mcp?token=${TOKEN}`],
+    "token in the query, wrong header": [`/mcp?token=${TOKEN}`, "Bearer nope"],
+  };
+  for (const [name, [path, authorization]] of Object.entries(cases)) {
+    const r = await mcpPost(path, authorization === undefined ? {} : { authorization });
+    assert.equal(r.status, 401, name);
+    assert.equal(r.headers.get("www-authenticate"), "Bearer", name);
+    assert.deepEqual(await r.json(), { error: "unauthorized" }, name);
+  }
+});
+
+test("MCP: legacy /mcp/<token> still works and rejects a wrong path token", async () => {
+  const init = await mcpPost(`/mcp/${TOKEN}`);
+  assert.equal(init.status, 200);
+  assert.equal((await init.json()).result.serverInfo.name, "macro-tracker");
+  assert.equal((await mcpPost("/mcp/nope")).status, 401);
+  // The two routes don't mix: a good header doesn't rescue a wrong path token.
+  assert.equal((await mcpPost("/mcp/nope", { authorization: `Bearer ${TOKEN}` })).status, 401);
+});
+
+test("REST: /api/targets takes the bearer header and rejects a wrong one", async () => {
+  assert.equal((await api("GET", "/targets")).status, 200);
+  assert.equal((await fetch(BASE + "/api/targets", { headers: { authorization: "Bearer nope" } })).status, 401);
+});

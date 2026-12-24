@@ -16,7 +16,17 @@ export default {
 
     if (url.pathname === "/") return new Response("macro-tracker ok", { status: 200 });
 
-    // claude.ai custom connectors can't send a header, so the MCP route carries the token in the path.
+    // Claude's custom connector sends the token as a fixed Authorization request header.
+    if (url.pathname === "/mcp") {
+      if (!(await hasBearerToken(request, env.AUTH_TOKEN))) {
+        const denied = json({ error: "unauthorized" }, 401);
+        denied.headers.set("www-authenticate", "Bearer");
+        return denied;
+      }
+      return handleMcp(request, store, env.TIMEZONE);
+    }
+
+    // Legacy: token in the path, for connectors added before /mcp took a header. Will be removed; delete this block.
     const mcp = url.pathname.match(/^\/mcp\/([^/]+)$/);
     if (mcp) {
       if (!env.AUTH_TOKEN || mcp[1] !== env.AUTH_TOKEN) return json({ error: "unauthorized" }, 401);
@@ -40,6 +50,14 @@ export default {
     return json({ error: "not found" }, 404);
   },
 } satisfies ExportedHandler<Env>;
+
+// Hashing first gives timingSafeEqual the equal lengths it needs, without revealing the token's length.
+async function hasBearerToken(request: Request, token: string | undefined): Promise<boolean> {
+  const header = request.headers.get("authorization");
+  if (!token || !header) return false;
+  const sha256 = (s: string) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return crypto.subtle.timingSafeEqual(await sha256(header), await sha256(`Bearer ${token}`));
+}
 
 async function api(request: Request, url: URL, store: Store, timeZone: string): Promise<Response> {
   const { method } = request;

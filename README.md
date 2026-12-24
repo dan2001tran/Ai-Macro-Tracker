@@ -40,8 +40,9 @@ Walkthrough video: [`docs/walkthrough.mp4`](docs/walkthrough.mp4), recorded by t
 
 1. **Server**: follow [`server/README.md`](server/README.md) to deploy the Worker, create the
    D1 database and set an `AUTH_TOKEN`. Takes about five minutes and runs on the free tier.
-2. **Connect Claude**: add `https://<worker>/mcp/<token>` as a custom connector in claude.ai.
-   It shows up in the Claude iPhone app too.
+2. **Connect Claude**: add `https://<worker>/mcp` as a custom connector in claude.ai, with the
+   request header `Authorization: Bearer <AUTH_TOKEN>`. It shows up in the Claude iPhone app too.
+   (The legacy `https://<worker>/mcp/<token>` address still works for now.)
 3. **App, from TestFlight**: Dan's MacBook uploads every app change on `main` to TestFlight; one-time Apple
    and GitHub setup is in [`docs/testflight.md`](docs/testflight.md). Install from the
    TestFlight app and enter the Worker URL and token in the first screen.

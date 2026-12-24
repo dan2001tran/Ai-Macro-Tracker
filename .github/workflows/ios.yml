@@ -82,13 +82,6 @@ jobs:
               CODE_SIGNING_ALLOWED=NO
           done
           ls -R "$GITHUB_WORKSPACE/docs/screenshots"
-      # -quiet hides why a test failed, so print the failures from the result bundle.
-      - name: Show test failures
-        if: failure()
-        run: |
-          for r in "$RUNNER_TEMP"/*.xcresult; do
-            xcrun xcresulttool get test-results summary --path "$r" --compact || true
-          done
       # Keep the screenshots on every run, so a pull request's look can be checked before it merges.
       - name: Upload screenshots
         if: always()
@@ -106,6 +99,48 @@ jobs:
           # This workflow's push paths: a newer commit touching them starts a newer run.
           TRIGGER_PATHS: ios server .github/workflows/ios.yml .github/scripts/push-ci-output.sh .github/scripts/ci-simulator.sh .github/scripts/ci-server.sh .github/actions/mac-tools
         run: .github/scripts/push-ci-output.sh "Update app screenshots" docs/screenshots
+      # Its own artifact, not docs/screenshots: the README shows an ordinary iPhone. After the commit,
+      # so a Duo failure can't hold back the README's images. A Mac without the Duo skips it.
+      - name: Pick an iPhone Duo simulator
+        id: duo
+        run: |
+          UDID=$(../.github/scripts/ci-simulator.sh duo) || echo "Skipping the iPhone Duo run: no simulator for it on this Mac."
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Capture screenshots on the closed iPhone Duo
+        if: steps.duo.outputs.udid != ''
+        env:
+          UDID: ${{ steps.duo.outputs.udid }}
+          TEST_RUNNER_SCREENSHOT_SERVER_URL: ${{ env.SERVER_URL }}
+          TEST_RUNNER_SCREENSHOT_TOKEN: ci
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ runner.temp }}/screenshots-duo
+        run: |
+          # A Duo simulator always boots closed, so restart it in case it was left unfolded.
+          xcrun simctl shutdown "$UDID" 2>/dev/null || true
+          trap 'xcrun simctl shutdown "$UDID" || true' EXIT
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          xcrun simctl ui "$UDID" appearance light
+          xcodebuild test -quiet \
+            -resultBundlePath "$RUNNER_TEMP/duo.xcresult" \
+            -project MacroTracker.xcodeproj \
+            -scheme MacroTracker \
+            -destination "id=$UDID" \
+            -only-testing:MacroTrackerUITests/ScreenshotTests \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Upload iPhone Duo screenshots
+        if: always() && steps.duo.outputs.udid != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-duo
+          path: ${{ runner.temp }}/screenshots-duo
+      # -quiet hides why a test failed, so print the failures from the result bundle.
+      - name: Show test failures
+        if: failure()
+        run: |
+          for r in "$RUNNER_TEMP"/*.xcresult; do
+            xcrun xcresulttool get test-results summary --path "$r" --compact || true
+          done
       # Last, and also after a failure or cancel: the runner leaves workerd running otherwise.
       - name: Stop the local server
         if: always()

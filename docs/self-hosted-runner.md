@@ -10,7 +10,10 @@ The jobs assume only Xcode. `.github/actions/mac-tools` points `DEVELOPER_DIR` a
 `/Applications/Xcode*.app` when `xcode-select` doesn't, downloads a pinned xcodegen (and, for
 the walkthrough, ffmpeg from the `imageio-ffmpeg` wheel) into the runner's tool cache, and
 `actions/setup-node` provides Node. `.github/scripts/ci-simulator.sh` uses its own simulator,
-"CI iPhone" on the newest iOS runtime, so CI never restyles a simulator used by hand. Each
+"CI iPhone" on the newest iOS runtime, so CI never restyles a simulator used by hand; the script
+also records which iPhone model that is. `ios.yml` then takes the same screenshots on a closed
+"CI iPhone Duo" and uploads them as the `screenshots-duo` artifact, not to `docs/screenshots`;
+it skips that run when the Mac has no Duo simulator. Each
 job starts its server on a free port, so it can't clash with anything else on the Mac.
 
 ## Public repo: who can run code on the MacBook

@@ -2,6 +2,8 @@ import XCTest
 
 /// Launches the app against a local server (started by CI) and writes PNGs of each screen to
 /// SCREENSHOT_DIR. Not a behavior test: the files are the deliverable, for looking at the design.
+/// Buttons are found by name anywhere in the app: a closed iPhone Duo has no tab bar, and its
+/// toolbar buttons sit in a column at the side instead of in the navigation bar.
 @MainActor
 final class ScreenshotTests: XCTestCase {
     func testCaptureScreens() throws {
@@ -19,7 +21,7 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Logged"].waitForExistence(timeout: 20), "Today screen did not load from \(url)")
         save(app, "1-today", in: dir)
 
-        app.navigationBars.buttons["Add food"].tap()
+        app.buttons["Add food"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Add Food"].waitForExistence(timeout: 5))
         save(app, "2-add-food", in: dir)
         app.buttons["Cancel"].tap()
@@ -29,26 +31,26 @@ final class ScreenshotTests: XCTestCase {
         save(app, "2b-edit-entry", in: dir)
         app.buttons["Cancel"].tap()
 
-        app.tabBars.buttons["History"].tap()
+        app.buttons["History"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["History"].waitForExistence(timeout: 5))
-        let list = app.navigationBars["History"].buttons["List"]
+        let list = app.buttons["List"].firstMatch
         if list.exists { list.tap() }
         XCTAssertTrue(app.buttons["day-row"].firstMatch.waitForExistence(timeout: 10), "History did not load")
         save(app, "5-history-list", in: dir)
-        app.navigationBars["History"].buttons["Calendar"].tap()
+        app.buttons["Calendar"].firstMatch.tap()
         sleep(1)
         save(app, "6-history-calendar", in: dir)
         app.buttons["day-row"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Logged"].waitForExistence(timeout: 10))
         save(app, "7-history-day", in: dir)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["BackButton"].firstMatch.tap()
 
-        app.tabBars.buttons["Foods"].tap()
+        app.buttons["Foods"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Most logged"].waitForExistence(timeout: 10), "Foods list did not load")
         save(app, "3-foods", in: dir)
 
-        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Settings"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         save(app, "4-settings", in: dir)
 
@@ -57,8 +59,8 @@ final class ScreenshotTests: XCTestCase {
         save(app, "4b-daily-targets", in: dir)
 
         // Three days back has nothing logged in the sample data, so Today shows its empty state.
-        app.tabBars.buttons["Today"].tap()
-        for _ in 0..<3 { app.navigationBars.buttons["Previous day"].tap() }
+        app.buttons["Today"].firstMatch.tap()
+        for _ in 0..<3 { app.buttons["Previous day"].firstMatch.tap() }
         XCTAssertTrue(app.staticTexts["Nothing logged yet"].waitForExistence(timeout: 10), "Empty day did not load")
         save(app, "1b-today-empty", in: dir)
     }
@@ -69,6 +71,8 @@ final class ScreenshotTests: XCTestCase {
         guard let dir = env["SCREENSHOT_DIR"], let url = env["SCREENSHOT_SERVER_URL"], let token = env["SCREENSHOT_TOKEN"] else {
             throw XCTSkip("Set SCREENSHOT_DIR, SCREENSHOT_SERVER_URL and SCREENSHOT_TOKEN to capture screenshots")
         }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+
         let app = XCUIApplication()
         app.launchArguments = ["-serverURL", url, "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         app.launchEnvironment["MACRO_TOKEN"] = token
@@ -81,7 +85,7 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(summary.waitForExistence(timeout: 20),
                       "Today screen did not load from \(url). Screen: \(app.debugDescription.prefix(1500))")
         save(app, "8-today-large-text", in: dir)
-        app.tabBars.buttons["Foods"].tap()
+        app.buttons["Foods"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Most logged"].waitForExistence(timeout: 10), "Foods list did not load")
         save(app, "9-foods-large-text", in: dir)

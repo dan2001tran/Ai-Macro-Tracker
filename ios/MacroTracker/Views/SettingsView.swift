@@ -12,7 +12,7 @@ struct SettingsView: View {
                 Section {
                     NavigationLink("Daily targets") { TargetsView() }
                 }
-                ConnectorSection(serverURL: settings.serverURL, token: settings.token)
+                ConnectorSection(serverURL: settings.serverURL)
             }
             .scrollContentBackground(.hidden)
             .background(GlowBackground())
@@ -61,15 +61,14 @@ struct ServerSection: View {
     }
 }
 
-/// The URL to paste into claude.ai as a custom connector. Lives here so the phone, which holds the token, can hand it over.
+/// The URL to paste into claude.ai as a custom connector. The token goes in a request header there, never in the URL.
 struct ConnectorSection: View {
     var serverURL: String
-    var token: String
     @State private var copied = false
 
     private var connectorURL: String? {
-        guard let url = URL(string: serverURL), url.host != nil, !token.isEmpty else { return nil }
-        return url.appendingPathComponent("mcp").appendingPathComponent(token).absoluteString
+        guard let url = URL(string: serverURL), url.host != nil else { return nil }
+        return url.appendingPathComponent("mcp").absoluteString
     }
 
     var body: some View {
@@ -82,12 +81,12 @@ struct ConnectorSection: View {
                     Label(copied ? "Copied" : "Copy connector URL", systemImage: copied ? "checkmark" : "doc.on.doc")
                 }
             } else {
-                Text("Enter the server and token first.").foregroundStyle(.secondary)
+                Text("Enter the server URL first.").foregroundStyle(.secondary)
             }
         } header: {
             Text("Claude connector")
         } footer: {
-            Text("In claude.ai, open Settings › Connectors › Add custom connector and paste this URL. The token is inside it, so share it with no one.")
+            Text("In claude.ai, open Settings › Connectors › Add custom connector and paste this URL. Add a request header named `authorization` with the value `Bearer`, a space, then your auth token. Claude keeps the token in that header, not in the URL.")
         }
     }
 }

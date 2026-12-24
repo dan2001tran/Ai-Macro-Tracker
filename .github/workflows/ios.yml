@@ -4,7 +4,7 @@ name: iOS
 # pull_request trigger would run the same macOS job twice and lengthen the runner queue.
 on:
   push:
-    paths: ["ios/**", "server/**", ".github/workflows/ios.yml", ".github/scripts/push-ci-output.sh", ".github/scripts/ci-simulator.sh", ".github/actions/mac-tools/**"]
+    paths: ["ios/**", "server/**", ".github/workflows/ios.yml", ".github/scripts/push-ci-output.sh", ".github/scripts/ci-simulator.sh", ".github/scripts/ci-server.sh", ".github/actions/mac-tools/**"]
   workflow_dispatch:
 
 permissions:
@@ -41,14 +41,11 @@ jobs:
       - name: Start a local server with sample data
         working-directory: server
         run: |
-          # Any free port: the Mac runs other things, and a fixed port was sometimes taken. It also
-          # keeps a dev server Dan runs on wrangler's default 8787 from being seeded.
-          PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-          echo "SERVER_URL=http://127.0.0.1:$PORT" >> "$GITHUB_ENV"
           npm ci
           echo 'AUTH_TOKEN=ci' > .dev.vars
           npx wrangler d1 migrations apply macro-tracker --local
-          (npx wrangler dev --port "$PORT" --show-interactive-dev-session=false > wrangler.log 2>&1 &)
+          ../.github/scripts/ci-server.sh start
+          PORT=$(cat "$RUNNER_TEMP/ci-server.port")
           for i in $(seq 1 60); do curl -sf --max-time 5 http://127.0.0.1:$PORT/ && break; sleep 1; done
           curl -sf --max-time 5 http://127.0.0.1:$PORT/ > /dev/null || { echo "::error::The local server did not start"; cat wrangler.log; exit 1; }
           api() { curl -sf -X "$1" "http://127.0.0.1:$PORT/api$2" -H 'authorization: Bearer ci' -H 'content-type: application/json' -d "$3" > /dev/null; }
@@ -107,5 +104,10 @@ jobs:
         working-directory: .
         env:
           # This workflow's push paths: a newer commit touching them starts a newer run.
-          TRIGGER_PATHS: ios server .github/workflows/ios.yml .github/scripts/push-ci-output.sh .github/scripts/ci-simulator.sh .github/actions/mac-tools
+          TRIGGER_PATHS: ios server .github/workflows/ios.yml .github/scripts/push-ci-output.sh .github/scripts/ci-simulator.sh .github/scripts/ci-server.sh .github/actions/mac-tools
         run: .github/scripts/push-ci-output.sh "Update app screenshots" docs/screenshots
+      # Last, and also after a failure or cancel: the runner leaves workerd running otherwise.
+      - name: Stop the local server
+        if: always()
+        working-directory: server
+        run: ../.github/scripts/ci-server.sh stop

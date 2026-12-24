@@ -99,6 +99,8 @@ final class WalkthroughTests: XCTestCase {
         if tap(app.tabBars.buttons["Foods"]) {
             pause(1)
             let search = app.searchFields.firstMatch
+            // iOS 27 hides the search field when Foods is opened again, until the list is pulled down.
+            if !search.waitForExistence(timeout: 1) { app.swipeDown() }
             type("chicken", into: search)
             pause(4)
         }

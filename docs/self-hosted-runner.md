@@ -10,8 +10,8 @@ The jobs assume only Xcode. `.github/actions/mac-tools` points `DEVELOPER_DIR` a
 `/Applications/Xcode*.app` when `xcode-select` doesn't, downloads a pinned xcodegen (and, for
 the walkthrough, ffmpeg from the `imageio-ffmpeg` wheel) into the runner's tool cache, and
 `actions/setup-node` provides Node. `.github/scripts/ci-simulator.sh` uses its own simulator,
-"CI iPhone" on the newest iOS runtime, so CI never restyles a simulator used by hand. The CI
-server listens on port 8799, so a `wrangler dev` on the default 8787 is left alone.
+"CI iPhone" on the newest iOS runtime, so CI never restyles a simulator used by hand. Each
+job starts its server on a free port, so it can't clash with anything else on the Mac.
 
 ## Public repo: who can run code on the MacBook
 

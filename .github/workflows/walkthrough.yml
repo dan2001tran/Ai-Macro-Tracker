@@ -40,15 +40,17 @@ jobs:
       - name: Start a local server with sample data
         working-directory: server
         run: |
-          # Port 8799, not wrangler's default 8787, so a dev server Dan runs on the same Mac is
-          # never seeded with sample data or blocks the CI one.
+          # Any free port: the Mac runs other things, and a fixed port was sometimes taken. It also
+          # keeps a dev server Dan runs on wrangler's default 8787 from being seeded.
+          PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+          echo "SERVER_URL=http://127.0.0.1:$PORT" >> "$GITHUB_ENV"
           npm ci
           echo 'AUTH_TOKEN=ci' > .dev.vars
           npx wrangler d1 migrations apply macro-tracker --local
-          (npx wrangler dev --port 8799 --show-interactive-dev-session=false > wrangler.log 2>&1 &)
-          for i in $(seq 1 60); do curl -sf --max-time 5 http://127.0.0.1:8799/ && break; sleep 1; done
-          curl -sf --max-time 5 http://127.0.0.1:8799/ > /dev/null || { echo "::error::The local server did not start"; cat wrangler.log; exit 1; }
-          api() { curl -sf -X "$1" "http://127.0.0.1:8799/api$2" -H 'authorization: Bearer ci' -H 'content-type: application/json' -d "$3" > /dev/null; }
+          (npx wrangler dev --port "$PORT" --show-interactive-dev-session=false > wrangler.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf --max-time 5 http://127.0.0.1:$PORT/ && break; sleep 1; done
+          curl -sf --max-time 5 http://127.0.0.1:$PORT/ > /dev/null || { echo "::error::The local server did not start"; cat wrangler.log; exit 1; }
+          api() { curl -sf -X "$1" "http://127.0.0.1:$PORT/api$2" -H 'authorization: Bearer ci' -H 'content-type: application/json' -d "$3" > /dev/null; }
           log() { api POST /entries "{\"date\":\"$1\",\"name\":\"$2\",\"serving\":\"$3\",\"quantity\":$4,\"kcal\":$5,\"protein_g\":$6,\"carbs_g\":$7,\"fat_g\":$8}"; }
           today=$(date +%F)
           api PUT /targets '{"kcal":2300,"protein_g":180,"carbs_g":240,"fat_g":75}'
@@ -76,7 +78,7 @@ jobs:
           UDID: ${{ steps.sim.outputs.udid }}
           OUT: ${{ github.workspace }}/walkthrough
           TEST_RUNNER_WALKTHROUGH_DIR: ${{ github.workspace }}/walkthrough
-          TEST_RUNNER_WALKTHROUGH_SERVER_URL: http://127.0.0.1:8799
+          TEST_RUNNER_WALKTHROUGH_SERVER_URL: ${{ env.SERVER_URL }}
           TEST_RUNNER_WALKTHROUGH_TOKEN: ci
         run: |
           mkdir -p "$OUT"

@@ -16,8 +16,8 @@ struct GlassIconButton: View {
     }
 
     var body: some View {
-        // Grows with text, but stops before it crowds the row it sits in.
-        let side = min(size, 64)
+        // Grows with text, but stops before it crowds the row it sits in, and never drops below 44.
+        let side = min(max(size, 44), 64)
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.body.weight(.semibold))

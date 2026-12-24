@@ -8,7 +8,7 @@ struct GlassForm<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) { content }
-                .padding(.horizontal, 20)
+                .screenMargin()
                 .padding(.vertical, 12)
         }
         .scrollDismissesKeyboard(.interactively)

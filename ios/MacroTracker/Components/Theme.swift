@@ -137,6 +137,7 @@ enum Standing: Equatable {
     }
 }
 
+/// A standing as a small tinted capsule, always on one line. Give it its own line where it doesn't fit.
 struct StandingPill: View {
     var standing: Standing
     /// Words in place of the standing's own label, such as "Protein behind" in a list of days.
@@ -145,12 +146,13 @@ struct StandingPill: View {
     var body: some View {
         HStack(spacing: 4) {
             Circle().frame(width: 5, height: 5)
-            Text(text ?? standing.label)
+            Text(text ?? standing.label).lineLimit(1)
         }
         .font(.caption2.weight(.semibold))
         .foregroundStyle(standing.tint)
         .padding(.horizontal, 7)
         .padding(.vertical, 3)
         .background(standing.tint.opacity(0.14), in: Capsule())
+        .fixedSize()
     }
 }

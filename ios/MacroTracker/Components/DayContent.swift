@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One day's totals and the entries logged on it. Today shows it for the selected day and History
-/// opens it for an earlier one, so both screens stay identical. The caller owns scrolling and padding.
+/// opens it for an earlier one, so both screens stay identical. The caller owns scrolling and margins.
 struct DayContent: View {
     var day: Day
     var onAdd: () -> Void

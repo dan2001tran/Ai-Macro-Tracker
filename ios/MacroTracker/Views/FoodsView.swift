@@ -46,7 +46,7 @@ struct FoodsView: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, 20)
+                        .screenMargin()
                         .padding(.bottom, 20)
                     }
                 }
@@ -87,30 +87,11 @@ struct FoodsView: View {
 
 struct FoodRow: View {
     var food: SavedFood
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        // At accessibility sizes the name and the numbers can't share a line without breaking
-        // words and cutting off the macro split, so the numbers go under the name.
-        let stacked = dynamicTypeSize.isAccessibilitySize
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                             : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-        layout {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(food.name).font(.subheadline.weight(.medium))
-                Text(food.serving.isEmpty ? "1 serving" : food.serving).font(.caption).foregroundStyle(.secondary)
-            }
-            if !stacked { Spacer() }
-            VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
-                Text(food.kcal.kcalText).font(.subheadline.monospaced())
-                MacroSplit(protein: food.protein_g, carbs: food.carbs_g, fat: food.fat_g)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 16)
-        .padding(.vertical, 11)
-        .contentShape(Rectangle())
+        FoodLine(name: food.name, serving: food.serving.isEmpty ? "1 serving" : food.serving,
+                 macros: Macros(kcal: food.kcal, protein_g: food.protein_g, carbs_g: food.carbs_g, fat_g: food.fat_g))
+            .padding(.leading, 16)
+            .contentShape(Rectangle())
     }
 }

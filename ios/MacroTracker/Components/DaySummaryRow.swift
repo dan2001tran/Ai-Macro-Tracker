@@ -10,22 +10,22 @@ struct DaySummaryRow: View {
     var body: some View {
         // At accessibility sizes side-by-side parts truncate, so they stack, as on Today's summary.
         let stacked = dynamicTypeSize.isAccessibilitySize
-        let header = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         let figures = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                               : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
         VStack(alignment: .leading, spacing: 9) {
-            header {
-                Text(DayKey.title(day.date)).font(.subheadline.weight(.semibold))
-                if let targets {
-                    if day.calorieStanding(targets) == .over { StandingPill(standing: .over) }
-                    if day.proteinStanding(targets) == .behind { StandingPill(standing: .behind, text: "Protein behind") }
+            // Pills never wrap, so between default and accessibility sizes a full header stacks too.
+            ViewThatFits(in: .horizontal) {
+                if !stacked {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        title
+                        Spacer(minLength: 0)
+                        count
+                    }
                 }
-                if !stacked { Spacer(minLength: 0) }
-                Text(day.count == 1 ? "1 entry" : "\(day.count) entries")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 6) {
+                    title
+                    count
+                }
             }
             if let targets {
                 figures {
@@ -50,6 +50,22 @@ struct DaySummaryRow: View {
         .padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var title: some View {
+        Text(DayKey.title(day.date)).font(.subheadline.weight(.semibold))
+        if let targets {
+            if day.calorieStanding(targets) == .over { StandingPill(standing: .over) }
+            if day.proteinStanding(targets) == .behind { StandingPill(standing: .behind, text: "Protein behind") }
+        }
+    }
+
+    private var count: some View {
+        Text(day.count == 1 ? "1 entry" : "\(day.count) entries")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
     }
 }
 

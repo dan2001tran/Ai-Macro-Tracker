@@ -2,7 +2,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, execSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -91,8 +91,9 @@ test("REST: meal is stored, defaulted from the local hour, updatable and validat
   assert.equal(explicit.status, 201);
   assert.equal(explicit.body.meal, "dinner");
 
-  // Same cut-offs as mealAt(); wrangler.jsonc sets TIMEZONE to America/Los_Angeles.
-  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  // Same cut-offs as mealAt(), in the TIMEZONE wrangler.jsonc configures for the dev server.
+  const timeZone = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8").match(/"TIMEZONE":\s*"([^"]+)"/)[1];
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(new Date()));
   const expected = hour < 11 ? "breakfast" : hour < 16 ? "lunch" : hour < 21 ? "dinner" : "snack";
   const defaulted = await api("POST", "/entries", food);
   assert.equal(defaulted.body.meal, expected);

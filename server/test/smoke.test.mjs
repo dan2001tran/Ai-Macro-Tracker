@@ -2,7 +2,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, execSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -85,6 +85,44 @@ test("REST: targets, log, totals, update, search, delete", async () => {
   assert.equal((await api("GET", "/day?date=2026-01-05")).body.entries.length, 1);
 });
 
+test("REST: meal is stored, defaulted from the local hour, updatable and validated", async () => {
+  const food = { date: "2026-01-07", name: "Oatmeal", kcal: 300, protein_g: 10, carbs_g: 54, fat_g: 6 };
+  const explicit = await api("POST", "/entries", { ...food, meal: "dinner" });
+  assert.equal(explicit.status, 201);
+  assert.equal(explicit.body.meal, "dinner");
+
+  // Same cut-offs as mealAt(), in the TIMEZONE wrangler.jsonc configures for the dev server.
+  const timeZone = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8").match(/"TIMEZONE":\s*"([^"]+)"/)[1];
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  const expected = hour < 11 ? "breakfast" : hour < 16 ? "lunch" : hour < 21 ? "dinner" : "snack";
+  const defaulted = await api("POST", "/entries", food);
+  assert.equal(defaulted.body.meal, expected);
+
+  const upd = await api("PATCH", `/entries/${explicit.body.id}`, { meal: "breakfast" });
+  assert.equal(upd.body.meal, "breakfast");
+  assert.equal((await api("GET", "/day?date=2026-01-07")).body.entries[0].meal, "breakfast");
+
+  assert.equal((await api("POST", "/entries", { ...food, meal: "brunch" })).status, 400);
+  assert.equal((await api("PATCH", `/entries/${explicit.body.id}`, { meal: "brunch" })).status, 400);
+});
+
+test("REST: days lists logged days in range, newest first", async () => {
+  const food = { name: "Rice", serving: "1 cup", kcal: 200, protein_g: 4, carbs_g: 45, fat_g: 0.5 };
+  await api("POST", "/entries", { ...food, date: "2026-02-01" });
+  await api("POST", "/entries", { ...food, date: "2026-02-03", quantity: 1.5 });
+  await api("POST", "/entries", { ...food, date: "2026-02-03" });
+  await api("POST", "/entries", { ...food, date: "2026-02-09" });
+
+  const r = await api("GET", "/days?from=2026-02-01&to=2026-02-05");
+  assert.equal(r.status, 200);
+  assert.equal(r.body.targets.kcal, 2230);
+  assert.deepEqual(r.body.days.map((d) => d.date), ["2026-02-03", "2026-02-01"]);
+  assert.ok(r.body.first <= "2026-02-01");
+  assert.equal(r.body.days[0].count, 2);
+  assert.deepEqual(r.body.days[0].totals, { kcal: 500, protein_g: 10, carbs_g: 112.5, fat_g: 1.3 });
+  assert.equal((await api("GET", "/days")).status, 400);
+});
+
 test("MCP: initialize, list tools, log_food, get_day", async () => {
   let id = 0;
   const rpc = async (method, params) => {
@@ -108,10 +146,11 @@ test("MCP: initialize, list tools, log_food, get_day", async () => {
 
   const logged = await rpc("tools/call", {
     name: "log_food",
-    arguments: { date: "2026-01-06", name: "Pho ga", serving: "1 large bowl", kcal: 450, protein_g: 30, carbs_g: 55, fat_g: 10 },
+    arguments: { date: "2026-01-06", name: "Pho ga", serving: "1 large bowl", meal: "lunch", kcal: 450, protein_g: 30, carbs_g: 55, fat_g: 10 },
   });
   const payload = JSON.parse(logged.content[0].text);
   assert.equal(payload.entry.name, "Pho ga");
+  assert.equal(payload.entry.meal, "lunch");
   assert.equal(payload.remaining.kcal, 1780);
 
   const set = await rpc("tools/call", { name: "set_targets", arguments: { protein_g: 150, carbs_g: 200, fat_g: 60 } });

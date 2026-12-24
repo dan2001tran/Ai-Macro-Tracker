@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
-import { Store, NotFound, dateSchema, idSchema, logFoodShape, updateEntryShape, targetsShape, todayIn } from "./store.js";
+import { Store, NotFound, dateSchema, idSchema, logFoodShape, updateEntryShape, targetsShape, todayIn, mealAt } from "./store.js";
 
 const json = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v) }] });
 const fail = (msg: string) => ({ content: [{ type: "text" as const, text: msg }], isError: true });
@@ -23,7 +23,7 @@ function buildServer(store: Store, timeZone: string) {
       inputSchema: logFoodShape,
     },
     async (args) => {
-      const entry = await store.logFood({ ...args, date: args.date ?? today() });
+      const entry = await store.logFood({ ...args, date: args.date ?? today(), meal: args.meal ?? mealAt(timeZone) });
       const day = await store.getDay(entry.date);
       return json({ entry, totals: day.totals, remaining: day.remaining });
     },

@@ -25,11 +25,60 @@ struct Entry: Codable, Identifiable, Equatable, Sendable {
     var carbs_g: Double
     var fat_g: Double
     var note: String?
+    /// Nil from a server that predates the meal column; read `group` instead.
+    var meal: Meal? = nil
     var created_at: String
+
+    /// The meal this entry is listed under: the stored one, else worked out from when it was logged.
+    var group: Meal {
+        meal ?? (try? Date(created_at, strategy: .iso8601)).map { Meal.at($0) } ?? .snack
+    }
 
     /// Macros for what was actually eaten (per-serving values times quantity).
     var eaten: Macros {
         Macros(kcal: kcal * quantity, protein_g: protein_g * quantity, carbs_g: carbs_g * quantity, fat_g: fat_g * quantity)
+    }
+}
+
+/// Which meal an entry belongs to, in the order a day is listed.
+enum Meal: String, Codable, CaseIterable, Identifiable, Sendable {
+    case breakfast, lunch, dinner, snack
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .breakfast: "Breakfast"
+        case .lunch: "Lunch"
+        case .dinner: "Dinner"
+        case .snack: "Snacks"
+        }
+    }
+
+    /// The meal for a time of day, with the server's cut-offs: before 11, 16 and 21, then snacks.
+    static func at(_ date: Date = .now, calendar: Calendar = .current) -> Meal {
+        let hour = calendar.component(.hour, from: date)
+        return hour < 11 ? .breakfast : hour < 16 ? .lunch : hour < 21 ? .dinner : .snack
+    }
+
+    /// An unknown value from a newer server lists as a snack rather than failing the whole day.
+    init(from decoder: Decoder) throws {
+        self = Meal(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .snack
+    }
+}
+
+/// One meal's entries on a day, in server order, with what they add up to.
+struct MealGroup: Identifiable, Equatable {
+    var meal: Meal
+    var entries: [Entry]
+
+    var id: Meal { meal }
+
+    var totals: Macros {
+        entries.map(\.eaten).reduce(.zero) {
+            Macros(kcal: $0.kcal + $1.kcal, protein_g: $0.protein_g + $1.protein_g,
+                   carbs_g: $0.carbs_g + $1.carbs_g, fat_g: $0.fat_g + $1.fat_g)
+        }
     }
 }
 
@@ -39,6 +88,31 @@ struct Day: Codable, Equatable, Sendable {
     var totals: Macros
     var remaining: Macros?
     var entries: [Entry]
+
+    /// The day's entries by meal, Breakfast to Snacks, leaving out meals with nothing logged.
+    var meals: [MealGroup] {
+        Meal.allCases.compactMap { meal in
+            let entries = entries.filter { $0.group == meal }
+            return entries.isEmpty ? nil : MealGroup(meal: meal, entries: entries)
+        }
+    }
+}
+
+/// One logged day in a range from GET /api/days: its totals and how many entries it has.
+struct DaySummary: Codable, Identifiable, Equatable, Sendable {
+    var date: String
+    var count: Int
+    var totals: Macros
+
+    var id: String { date }
+}
+
+/// GET /api/days: days with entries in the range, newest first, plus the current targets.
+struct DaysResponse: Codable, Equatable, Sendable {
+    var targets: Macros?
+    var days: [DaySummary]
+    /// The earliest day anything was logged, in or out of range; nil when nothing has been logged.
+    var first: String?
 }
 
 struct SavedFood: Codable, Identifiable, Equatable, Sendable {
@@ -65,6 +139,7 @@ struct EntryInput: Codable, Equatable, Sendable {
     var fat_g: Double
     var note: String?
     var date: String?
+    var meal: Meal? = nil
 }
 
 enum DayKey {
@@ -78,4 +153,30 @@ enum DayKey {
 
     static func string(_ date: Date) -> String { formatter.string(from: date) }
     static func date(_ s: String) -> Date? { formatter.date(from: s) }
+
+    static func shifted(_ s: String, by days: Int, calendar: Calendar = .current) -> String {
+        guard let d = date(s), let shifted = calendar.date(byAdding: .day, value: days, to: d) else { return s }
+        return string(shifted)
+    }
+
+    /// "Today", "Yesterday", "Tomorrow", otherwise "Mon, Dec 14".
+    static func title(_ s: String, calendar: Calendar = .current) -> String {
+        guard let d = date(s) else { return s }
+        if calendar.isDateInToday(d) { return "Today" }
+        if calendar.isDateInYesterday(d) { return "Yesterday" }
+        if calendar.isDateInTomorrow(d) { return "Tomorrow" }
+        return shortDate(d)
+    }
+
+    /// Navigation subtitle for a day: the date when the title is a relative word, and the entry count once known.
+    static func subtitle(_ s: String, entries: Int?, calendar: Calendar = .current) -> String {
+        guard let d = date(s) else { return "" }
+        let count = entries.map { "\($0) \($0 == 1 ? "entry" : "entries")" }
+        if title(s, calendar: calendar) == shortDate(d) { return count ?? "" }
+        return [shortDate(d), count].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private static func shortDate(_ d: Date) -> String {
+        d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
 }

@@ -21,7 +21,9 @@ struct FoodsView: View {
                     } actions: {
                         Button("Try Again") { Task { await load() } }
                     }
-                } else if loaded && foods.isEmpty {
+                } else if !loaded {
+                    ProgressView()
+                } else if foods.isEmpty {
                     ContentUnavailableView(
                         query.isEmpty ? "No saved foods yet" : "No matches",
                         systemImage: "list.bullet.rectangle",
@@ -29,20 +31,21 @@ struct FoodsView: View {
                     )
                 } else {
                     ScrollView {
-                        VStack(spacing: 0) {
-                            ForEach(foods) { food in
-                                HStack(spacing: 12) {
-                                    Button { editing = .add(date: model.date, prefill: food) } label: { FoodRow(food: food) }
-                                        .buttonStyle(.plain)
-                                    Button("Log \(food.name)", systemImage: "plus") { Task { await log(food) } }
-                                        .labelStyle(.iconOnly)
-                                        .buttonStyle(.glass)
-                                        .padding(.trailing, 18)
+                        VStack(spacing: 10) {
+                            CaptionRow(query.isEmpty ? "Most logged" : "Matches", loose: true) {
+                                Text(foods.count == 1 ? "1 food" : "\(foods.count) foods")
+                            }
+                            FormSection {
+                                ForEach(foods) { food in
+                                    HStack(spacing: 12) {
+                                        Button { editing = .add(date: model.date, prefill: food) } label: { FoodRow(food: food) }
+                                            .buttonStyle(.plain)
+                                        GlassIconButton("Log \(food.name)", systemImage: "plus") { Task { await log(food) } }
+                                            .padding(.trailing, 12)
+                                    }
                                 }
-                                if food.id != foods.last?.id { Divider().padding(.leading, 18) }
                             }
                         }
-                        .glassCard()
                         .padding(.horizontal, 20)
                         .padding(.bottom, 20)
                     }
@@ -76,7 +79,7 @@ struct FoodsView: View {
 
     private func log(_ food: SavedFood) async {
         let input = EntryInput(name: food.name, serving: food.serving, quantity: 1, kcal: food.kcal,
-                               protein_g: food.protein_g, carbs_g: food.carbs_g, fat_g: food.fat_g, note: nil, date: model.date)
+                               protein_g: food.protein_g, carbs_g: food.carbs_g, fat_g: food.fat_g, note: nil, date: model.date, meal: .at())
         actionError = await model.perform { api in _ = try await api.create(input) }
         if actionError == nil { await load() }
     }
@@ -84,22 +87,29 @@ struct FoodsView: View {
 
 struct FoodRow: View {
     var food: SavedFood
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        // At accessibility sizes the name and the numbers can't share a line without breaking
+        // words and cutting off the macro split, so the numbers go under the name.
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                             : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(food.name).font(.subheadline.weight(.medium))
                 Text(food.serving.isEmpty ? "1 serving" : food.serving).font(.caption).foregroundStyle(.secondary)
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
+            if !stacked { Spacer() }
+            VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
                 Text(food.kcal.kcalText).font(.subheadline.monospaced())
-                Text("\(food.protein_g.macroText)P \(food.carbs_g.macroText)C \(food.fat_g.macroText)F")
-                    .font(.caption2.monospaced())
+                MacroSplit(protein: food.protein_g, carbs: food.carbs_g, fat: food.fat_g)
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.leading, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 16)
         .padding(.vertical, 11)
         .contentShape(Rectangle())
     }

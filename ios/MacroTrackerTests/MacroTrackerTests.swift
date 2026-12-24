@@ -77,3 +77,92 @@ import Testing
     let afterTen = cal.date(bySettingHour: 22, minute: 30, second: 0, of: .now)!
     #expect(Standing.dayFraction(for: DayKey.string(afterTen), now: afterTen) == 1)
 }
+
+@Test func decodesDaysPayloadFromServer() throws {
+    let json = """
+    {"targets":{"kcal":2300,"protein_g":180,"carbs_g":240,"fat_g":75},
+     "days":[{"date":"2026-02-03","count":2,"totals":{"kcal":500,"protein_g":10,"carbs_g":112.5,"fat_g":1.3}}],
+     "first":"2025-11-20"}
+    """
+    let response = try JSONDecoder().decode(DaysResponse.self, from: Data(json.utf8))
+    #expect(response.targets?.kcal == 2300)
+    #expect(response.days.first?.id == "2026-02-03")
+    #expect(response.days.first?.totals.carbs_g == 112.5)
+    #expect(response.first == "2025-11-20")
+    let none = try JSONDecoder().decode(DaysResponse.self, from: Data(#"{"targets":null,"days":[]}"#.utf8))
+    #expect(none.targets == nil && none.days.isEmpty && none.first == nil)
+}
+
+@Test func dayKeysShiftAndName() {
+    #expect(DayKey.shifted("2026-03-01", by: -1) == "2026-02-28")
+    #expect(DayKey.shifted("2026-12-31", by: 1) == "2027-01-01")
+    let today = DayKey.string(.now)
+    #expect(DayKey.title(today) == "Today")
+    #expect(DayKey.title(DayKey.shifted(today, by: -1)) == "Yesterday")
+    #expect(DayKey.subtitle(today, entries: 1).hasSuffix("1 entry"))
+}
+
+@Test func daySummaryStandingPicksTheWorst() {
+    let targets = Macros(kcal: 2300, protein_g: 180, carbs_g: 240, fat_g: 75)
+    func day(_ kcal: Double, _ protein: Double) -> DaySummary {
+        DaySummary(date: "2000-01-01", count: 1, totals: Macros(kcal: kcal, protein_g: protein, carbs_g: 0, fat_g: 0))
+    }
+    #expect(day(2000, 170).overallStanding(targets) == .onTrack)
+    #expect(day(2000, 60).overallStanding(targets) == .behind)
+    #expect(day(2600, 60).overallStanding(targets) == .over)
+}
+
+private func entry(_ id: Int, _ meal: Meal?, kcal: Double = 100, protein: Double = 10, quantity: Double = 1, at created: String = "") -> Entry {
+    Entry(id: id, date: "2026-01-05", name: "Food \(id)", serving: "", quantity: quantity,
+          kcal: kcal, protein_g: protein, carbs_g: 0, fat_g: 0, note: nil, meal: meal, created_at: created)
+}
+
+@Test func mealsGroupInDayOrderKeepServerOrderAndSkipEmpty() {
+    let day = Day(date: "2026-01-05", targets: nil, totals: .zero, remaining: nil,
+                  entries: [entry(1, .snack), entry(2, .dinner), entry(3, .breakfast), entry(4, .dinner)])
+    #expect(day.meals.map(\.meal) == [.breakfast, .dinner, .snack])
+    #expect(day.meals[1].entries.map(\.id) == [2, 4])
+}
+
+@Test func mealSubtotalCountsQuantity() {
+    let group = MealGroup(meal: .breakfast, entries: [entry(1, .breakfast, kcal: 300, protein: 10),
+                                                      entry(2, .breakfast, kcal: 60, protein: 4, quantity: 2)])
+    #expect(group.totals.kcal == 420)
+    #expect(group.totals.protein_g == 18)
+}
+
+@Test func mealFromTimeOfDayUsesServerCutoffs() {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+    func at(_ h: Int, _ m: Int) -> Meal {
+        Meal.at(cal.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: h, minute: m))!, calendar: cal)
+    }
+    #expect(at(10, 59) == .breakfast)
+    #expect(at(11, 0) == .lunch)
+    #expect(at(15, 59) == .lunch)
+    #expect(at(16, 0) == .dinner)
+    #expect(at(21, 0) == .snack)
+    #expect(at(2, 0) == .breakfast)
+}
+
+@Test func entryDecodesMealAndToleratesOldOrUnknownServers() throws {
+    func decode(_ extra: String) throws -> Entry {
+        let json = """
+        {"id":1,"date":"2026-01-05","name":"Oats","serving":"","quantity":1,"kcal":300,"protein_g":10,
+         "carbs_g":54,"fat_g":6,"note":null,"created_at":"2026-01-05T20:01:02Z"\(extra)}
+        """
+        return try JSONDecoder().decode(Entry.self, from: Data(json.utf8))
+    }
+    #expect(try decode(#","meal":"lunch""#).group == .lunch)
+    #expect(try decode(#","meal":"brunch""#).group == .snack)
+    // No meal column yet: fall back to when it was logged, in the device's timezone.
+    let old = try decode("")
+    #expect(old.meal == nil)
+    #expect(old.group == Meal.at(try Date("2026-01-05T20:01:02Z", strategy: .iso8601)))
+}
+
+@Test func entryInputSendsMeal() throws {
+    let input = EntryInput(name: "Pho", serving: "", quantity: 1, kcal: 450, protein_g: 30, carbs_g: 55, fat_g: 10, note: nil, date: nil, meal: .dinner)
+    let obj = try JSONSerialization.jsonObject(with: JSONEncoder().encode(input)) as! [String: Any]
+    #expect(obj["meal"] as? String == "dinner")
+}

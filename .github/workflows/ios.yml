@@ -47,7 +47,8 @@ jobs:
           echo 'AUTH_TOKEN=ci' > .dev.vars
           npx wrangler d1 migrations apply macro-tracker --local
           (npx wrangler dev --port 8799 --show-interactive-dev-session=false > wrangler.log 2>&1 &)
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8799/ && break; sleep 1; done
+          for i in $(seq 1 60); do curl -sf --max-time 5 http://127.0.0.1:8799/ && break; sleep 1; done
+          curl -sf --max-time 5 http://127.0.0.1:8799/ > /dev/null || { echo "::error::The local server did not start"; cat wrangler.log; exit 1; }
           api() { curl -sf -X "$1" "http://127.0.0.1:8799/api$2" -H 'authorization: Bearer ci' -H 'content-type: application/json' -d "$3" > /dev/null; }
           today=$(date +%F)
           api PUT /targets '{"kcal":2300,"protein_g":180,"carbs_g":240,"fat_g":75}'
@@ -104,5 +105,5 @@ jobs:
         working-directory: .
         env:
           # This workflow's push paths: a newer commit touching them starts a newer run.
-          TRIGGER_PATHS: ios server .github/workflows/ios.yml .github/scripts/push-ci-output.sh
+          TRIGGER_PATHS: ios server .github/workflows/ios.yml .github/scripts/push-ci-output.sh .github/scripts/ci-simulator.sh .github/actions/mac-tools
         run: .github/scripts/push-ci-output.sh "Update app screenshots" docs/screenshots

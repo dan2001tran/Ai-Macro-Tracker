@@ -34,8 +34,9 @@ jobs:
           UDID=$(../.github/scripts/ci-simulator.sh)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           # Boot now so first-boot banners (Apple Intelligence) come and go during the build
-          # instead of covering the app and stalling every tap.
-          xcrun simctl boot "$UDID"
+          # instead of covering the app and stalling every tap. This Mac keeps the simulator
+          # between runs, so it may already be booted; "bootstatus" below catches a real failure.
+          xcrun simctl boot "$UDID" 2>/dev/null || true
       - name: Start a local server with sample data
         working-directory: server
         run: |
@@ -45,7 +46,8 @@ jobs:
           echo 'AUTH_TOKEN=ci' > .dev.vars
           npx wrangler d1 migrations apply macro-tracker --local
           (npx wrangler dev --port 8799 --show-interactive-dev-session=false > wrangler.log 2>&1 &)
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8799/ && break; sleep 1; done
+          for i in $(seq 1 60); do curl -sf --max-time 5 http://127.0.0.1:8799/ && break; sleep 1; done
+          curl -sf --max-time 5 http://127.0.0.1:8799/ > /dev/null || { echo "::error::The local server did not start"; cat wrangler.log; exit 1; }
           api() { curl -sf -X "$1" "http://127.0.0.1:8799/api$2" -H 'authorization: Bearer ci' -H 'content-type: application/json' -d "$3" > /dev/null; }
           log() { api POST /entries "{\"date\":\"$1\",\"name\":\"$2\",\"serving\":\"$3\",\"quantity\":$4,\"kcal\":$5,\"protein_g\":$6,\"carbs_g\":$7,\"fat_g\":$8}"; }
           today=$(date +%F)
@@ -100,6 +102,8 @@ jobs:
           wait $REC || true
           ls -la "$OUT"
           echo "xcodebuild exit status: $STATUS"
+          # A missed step still leaves a usable video, so say so instead of failing the job.
+          [ "$STATUS" -eq 0 ] || echo "::warning title=Walkthrough skipped a step::The video is missing part of the tour; see the test failure above."
       - name: Trim and compress
         working-directory: walkthrough
         run: |
@@ -129,7 +133,7 @@ jobs:
         working-directory: .
         env:
           # This workflow's push paths: a newer commit touching them starts a newer run.
-          TRIGGER_PATHS: .github/workflows/walkthrough.yml ios/MacroTrackerUITests/WalkthroughTests.swift
+          TRIGGER_PATHS: .github/workflows/walkthrough.yml ios/MacroTrackerUITests/WalkthroughTests.swift .github/scripts/ci-simulator.sh .github/actions/mac-tools
         run: |
           mkdir -p docs
           cp walkthrough/walkthrough.mp4 docs/walkthrough.mp4

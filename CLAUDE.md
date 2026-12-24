@@ -14,7 +14,7 @@ model API.
   against targets, lets the user edit entries and re-log saved foods.
 - `.github/workflows/`: Dan's MacBook (self-hosted runner, `docs/self-hosted-runner.md`)
   builds the iOS app and runs tests;
-  `testflight.yml` uploads app changes on `main` to TestFlight;
+  `testflight.yml` uploads app changes on `main` to TestFlight from the same Mac;
   `deploy-server.yml` deploys `server/` changes on `main` to Cloudflare;
   `board.yml` keeps the task board (GitHub Issues + Project) in sync.
   Never put `[skip ci]` in a commit message: a squash merge copies it into

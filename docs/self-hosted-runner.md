@@ -18,9 +18,9 @@ server listens on port 8799, so a `wrangler dev` on the default 8787 is left alo
 The repo is public, so anyone can fork it and open a pull request. A self-hosted runner must
 never run that code.
 
-- `ios.yml` and `walkthrough.yml` run on `push` and `workflow_dispatch` only. Both need write
-  access to this repo. Never add `pull_request` or `pull_request_target` to a job that runs
-  on the MacBook.
+- `ios.yml`, `walkthrough.yml` and `testflight.yml` run on `push` and `workflow_dispatch`
+  only. Both triggers need write access to this repo. Never add `pull_request` or
+  `pull_request_target` to a job that runs on the MacBook.
 - A fork's pull request can still edit a workflow to target the MacBook, and GitHub runs the
   pull request's version of the file. The guard is the repo setting
   **Settings > Actions > General > Approval for running fork pull request workflows from
@@ -66,7 +66,7 @@ The runner shows as Idle under Settings > Actions > Runners. Logs are in
 
 ## Remove or fall back
 
-- Fall back to GitHub's Macs: set `runs-on: macos-latest` again in both workflows. The
+- Fall back to GitHub's Macs: set `runs-on: macos-latest` again in the three workflows. The
   `mac-tools` action works there too.
 - Remove the runner: `./svc.sh stop && ./svc.sh uninstall`, then
   `./config.sh remove --token <removal token>` (Settings > Actions > Runners > the runner >

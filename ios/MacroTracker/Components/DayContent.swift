@@ -58,9 +58,12 @@ struct TotalsCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(totals.kcal.kcalText) kcal")
                 .font(.system(.largeTitle, design: .monospaced, weight: .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             MacroSplit(totals)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .minimumScaleFactor(0.6)
             NavigationLink("Set daily targets") { TargetsView() }
                 .font(.subheadline)
         }

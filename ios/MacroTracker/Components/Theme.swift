@@ -146,13 +146,14 @@ struct StandingPill: View {
     var body: some View {
         HStack(spacing: 4) {
             Circle().frame(width: 5, height: 5)
-            Text(text ?? standing.label).lineLimit(1)
+            Text(text ?? standing.label).lineLimit(1).minimumScaleFactor(0.6)
         }
         .font(.caption2.weight(.semibold))
         .foregroundStyle(standing.tint)
         .padding(.horizontal, 7)
         .padding(.vertical, 3)
         .background(standing.tint.opacity(0.14), in: Capsule())
-        .fixedSize()
+        // Takes its room before the title beside it, so it only shrinks when a whole line is too short.
+        .layoutPriority(1)
     }
 }

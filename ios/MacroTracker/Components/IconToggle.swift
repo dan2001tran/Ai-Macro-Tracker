@@ -25,8 +25,7 @@ struct IconToggle<Option: IconToggleOption>: View {
                         .frame(width: width, height: height)
                         .background { if isOn { Capsule().gem() } }
                         // The glass around the capsule takes taps too, which makes each side 44 points tall.
-                        .padding(.vertical, 4)
-                        .frame(minWidth: 44, minHeight: 44)
+                        .frame(width: max(width, 44), height: max(height + 8, 44))
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)

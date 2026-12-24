@@ -42,26 +42,33 @@ final class LayoutTests: XCTestCase {
             for name in ["Carbs", "Fat"] {
                 let row = texts(name)
                 guard row.count == 2 else { XCTFail("Unexpected \(name) row at \(size)"); continue }
-                // Title and figure share a text style, so a wrapped one is about twice as tall as the other.
-                XCTAssertEqual(row[0].frame.height, row[1].frame.height, accuracy: row[0].frame.height * 0.5, "\(name) wraps at \(size)")
+                XCTAssertFalse(row[0].frame.intersects(row[1].frame), "\(name) overlaps at \(size)")
+                // A monospaced figure is about half its height wide per character. Less means it was cut off or wrapped.
+                let figure = row[1].frame
+                XCTAssertGreaterThan(figure.width / CGFloat(row[1].label.count) / figure.height, 0.48, "\(name) cut off at \(size)")
             }
-            // The standing is smaller text than the title beside it.
             for cell in [calories, protein] {
+                XCTAssertFalse(cell[0].frame.intersects(cell[1].frame), "Standing overlaps its title at \(size)")
                 XCTAssertLessThan(cell[1].frame.height, cell[0].frame.height * 1.3, "Standing wraps at \(size)")
             }
         }
     }
 
+    /// Edit Entry, because its Save is enabled from the start.
     func testSaveStaysReachableWhileTyping() throws {
         try launch()
-        app.buttons["Add food"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Banh mi")).firstMatch.tap()
         let field = app.textFields["Calories"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        let before = ["Cancel", "Save"].map { app.buttons[$0].firstMatch.frame }
+        let bar = ["Cancel", "Save"].map { app.buttons[$0].firstMatch }
+        let before = bar.map(\.frame)
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         sleep(1)
-        XCTAssertEqual(["Cancel", "Save"].map { app.buttons[$0].firstMatch.frame }, before, "The sheet's bar moved")
+        XCTAssertEqual(bar.map(\.frame), before, "The sheet's bar moved")
+        for button in bar {
+            XCTAssertTrue(app.frame.contains(button.frame) && button.isHittable, "\(button.label) is out of reach")
+        }
         app.buttons["Cancel"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Cancel did not close the sheet")
     }

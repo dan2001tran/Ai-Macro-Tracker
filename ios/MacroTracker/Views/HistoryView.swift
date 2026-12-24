@@ -115,7 +115,7 @@ struct HistoryView: View {
                         .disabled(calendar.isDate(month, equalTo: .now, toGranularity: .month))
                 }
                 // The tap areas reach into the card's own padding, so the row keeps its height and edge.
-                .padding(.vertical, -11)
+                .padding(.vertical, -12)
                 .padding(.trailing, -16)
             }
             .padding(.horizontal, 4)

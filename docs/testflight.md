@@ -1,13 +1,15 @@
 # Running the app on your iPhone with TestFlight
 
-Every push to `main` that touches `ios/` archives the app on a
-GitHub-hosted macOS runner, signs it with Apple's cloud-managed distribution
-certificate, and uploads it to App Store Connect. A few minutes after the run
+Every push to `main` that touches `ios/` archives the app on Dan's MacBook
+(the self-hosted runner `dans-macbook-pro`), signs it with Apple's cloud-managed
+distribution certificate, and uploads it to App Store Connect. A few minutes after the run
 finishes it appears in the TestFlight app on your phone. You can also start a
-run by hand from the Actions tab (**TestFlight** → **Run workflow**).
+run by hand from the Actions tab (**TestFlight** → **Run workflow**), but only
+from `main`: the upload is skipped on any other branch.
 
-No Mac is involved. One-time setup is about 20 minutes in Apple's and GitHub's
-web UIs.
+The MacBook must be awake and online with its runner running; until then the
+upload waits in the queue. It needs Xcode, but no signing certificate or Xcode
+account. One-time setup is about 20 minutes in Apple's and GitHub's web UIs.
 
 ## 1. Apple Developer Program
 
@@ -59,7 +61,7 @@ Repository → **Settings** → **Secrets and variables** → **Actions** →
 Actions tab → **TestFlight** → **Run workflow**. A quick Linux check runs first
 and stops with a plain message if App Store Connect has no app for the bundle ID
 (step 3) or rejects the key. The first full run takes 10 to 15
-minutes: Homebrew, then Xcode creates the distribution certificate and
+minutes: Xcode creates the distribution certificate and
 profile for the bundle ID from step 3. Later runs are a few minutes.
 
 Meanwhile in App Store Connect open the app → **TestFlight** → **Internal
@@ -92,9 +94,8 @@ read the run. Common causes:
   Connect does not match `ios/project.yml`.
 - **ITMS-90704 missing app icon**: the 1024x1024 PNG in
   `ios/MacroTracker/Assets.xcassets/AppIcon.appiconset` is missing or has alpha.
-- **ITMS-90725 SDK too old**: Apple raised the minimum SDK past the runner's
-  default Xcode. Add `sudo xcode-select -s /Applications/Xcode_26.x.app` before
-  the archive step.
+- **ITMS-90725 SDK too old**: Apple raised the minimum SDK past the
+  MacBook's Xcode. Update Xcode there and re-run.
 - **Redundant binary upload**: a build with this number already exists. Re-run
   the workflow; a fresh run gets a fresh number.
 

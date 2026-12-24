@@ -64,6 +64,9 @@ final class LayoutTests: XCTestCase {
         let before = bar.map(\.frame)
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        // Scrolling the form is what used to carry the bar off the top of a closed Duo.
+        let start = field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)))
         sleep(1)
         XCTAssertEqual(bar.map(\.frame), before, "The sheet's bar moved")
         for button in bar {

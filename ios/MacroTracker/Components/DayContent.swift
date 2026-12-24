@@ -23,7 +23,7 @@ struct DayContent: View {
                     } description: {
                         Text("Tell Claude what you ate, or add it here.")
                     } actions: {
-                        Button("Add Food", action: onAdd)
+                        FormButton("Add Food", action: onAdd)
                     }
                 }
             } else {

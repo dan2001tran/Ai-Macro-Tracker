@@ -37,6 +37,10 @@ mi or a street-stall chicken thigh logs as easily as a packaged food. No search-
 - SwiftUI, iOS 26+, iPhone only. Native controls and navigation; system Dynamic Type.
 - Screens: Today (totals vs targets, entries), Add/Edit entry form, Foods (search, re-log),
   Settings (server, token, targets, connector URL), first-run server setup.
+- Adapts to an iPhone Duo in five poses: closed, open on its side, open upright, partly folded like
+  a book, and partly folded like a laptop. On its side or as a book, Today, History and Foods use two
+  columns and Settings keeps to one on the left; upright or as a laptop, Today stacks the summary over
+  the log and the other screens keep the phone layout, as every screen does when closed (`DESIGN.md`).
 - Must work in light and dark appearance; the owner switches between them.
 - Single user, no accounts. Macros are per serving with a quantity multiplier.
 - Open: app icon not designed yet.

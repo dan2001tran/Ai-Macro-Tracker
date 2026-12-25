@@ -5,6 +5,8 @@ import SwiftUI
 struct MonthCalendar: View {
     var month: Date
     var marks: [String: Standing]
+    /// The first day `marks` covers. Earlier ones aren't known to be empty.
+    var loadedFrom: String
     @Binding var selection: String?
     var calendar: Calendar = .current
     @ScaledMetric(relativeTo: .subheadline) private var dayDiameter: CGFloat = 32
@@ -55,7 +57,7 @@ struct MonthCalendar: View {
         .buttonStyle(.plain)
         .disabled(mark == nil && !isToday)
         .accessibilityLabel(DayKey.title(key))
-        .accessibilityValue(mark?.label ?? "Nothing logged")
+        .accessibilityValue(mark?.label ?? (key < loadedFrom ? "Not loaded" : "Nothing logged"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

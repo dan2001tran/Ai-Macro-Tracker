@@ -15,6 +15,8 @@ struct HistoryView: View {
     @State private var history: DaysResponse?
     @State private var error: String?
     @State private var from = DayKey.shifted(DayKey.string(.now), by: -59)
+    /// Where `history` starts, which lags `from` while older days load.
+    @State private var loadedFrom = ""
     @State private var month = Date.now
     @State private var selected: String?
 
@@ -27,6 +29,11 @@ struct HistoryView: View {
                 if let history {
                     ScrollView {
                         VStack(spacing: 12) {
+                            if let error {
+                                FormSection {
+                                    LoadErrorView(title: "Can't refresh, so days may be missing", message: error) { await load() }
+                                }
+                            }
                             switch mode {
                             case .list: list(history)
                             case .calendar: calendarMode(history)
@@ -59,7 +66,7 @@ struct HistoryView: View {
     private func list(_ history: DaysResponse) -> some View {
         let past = history.days.filter { $0.date < today }
         // Older days exist when the earliest logged day is before the loaded range, even after an empty stretch.
-        let hasEarlier = history.first.map { $0 < from } ?? false
+        let hasEarlier = history.first.map { $0 < loadedFrom } ?? false
         if past.isEmpty && !hasEarlier {
             ContentUnavailableView("No earlier days", systemImage: "calendar",
                                    description: Text("Days you log show up here once they're over."))
@@ -119,7 +126,7 @@ struct HistoryView: View {
                 .padding(.trailing, -16)
             }
             .padding(.horizontal, 4)
-            MonthCalendar(month: month, marks: marks, selection: $selected, calendar: calendar)
+            MonthCalendar(month: month, marks: marks, loadedFrom: loadedFrom, selection: $selected, calendar: calendar)
             if history.targets != nil {
                 HStack(spacing: 14) {
                     legend(.onTrack, "On track")
@@ -189,10 +196,17 @@ struct HistoryView: View {
 
     private func load() async {
         guard let api = model.api else { error = APIError.notConfigured.localizedDescription; return }
+        let from = from
         do {
-            history = try await api.days(from: from, to: today)
+            let loaded = try await api.days(from: from, to: today)
+            // A late reply for a shorter range would drop the months loaded since.
+            guard from == self.from else { return }
+            history = loaded
+            loadedFrom = from
             error = nil
         } catch {
+            // Opening a day cancels this screen's load; it runs again on the way back.
+            if Task.isCancelled || from != self.from { return }
             self.error = error.localizedDescription
         }
     }

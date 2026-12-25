@@ -98,6 +98,33 @@ struct Day: Codable, Equatable, Sendable {
     }
 }
 
+extension Day {
+    /// This day's shape with none of its values, so the cards hold their places while another day loads.
+    /// Letters and figures are stand-ins: nothing here may be shown or read as real.
+    var outline: Day {
+        Day(date: "", targets: targets, totals: .outline, remaining: nil, entries: entries.map(\.outline))
+    }
+
+    /// The shape to use before any day has loaded.
+    static let outline = Day(date: "", targets: .outline, totals: .outline, remaining: nil, entries: (1...3).map {
+        Entry(id: -$0, date: "", name: "nnnnnnnnnnnn", serving: "nnnnnnnn", quantity: 1, kcal: 100, protein_g: 10,
+              carbs_g: 10, fat_g: 10, note: nil, meal: .breakfast, created_at: "")
+    })
+}
+
+private extension Macros {
+    static let outline = Macros(kcal: 1000, protein_g: 100, carbs_g: 100, fat_g: 10)
+}
+
+private extension Entry {
+    var outline: Entry {
+        // Spaces stay, so a name that wraps still takes the same number of lines.
+        func masked(_ text: String) -> String { String(text.map { $0 == " " ? " " : "n" }) }
+        return Entry(id: id, date: "", name: masked(name), serving: masked(serving), quantity: 1, kcal: 100, protein_g: 10,
+                     carbs_g: 10, fat_g: 10, note: nil, meal: group, created_at: "")
+    }
+}
+
 /// One logged day in a range from GET /api/days: its totals and how many entries it has.
 struct DaySummary: Codable, Identifiable, Equatable, Sendable {
     var date: String
@@ -169,10 +196,11 @@ enum DayKey {
     }
 
     /// Navigation subtitle for a day: the date when the title is a relative word, and the entry count once known.
+    /// Never empty, because the bar drops an empty line and everything under it would move while a day loads.
     static func subtitle(_ s: String, entries: Int?, calendar: Calendar = .current) -> String {
         guard let d = date(s) else { return "" }
         let count = entries.map { "\($0) \($0 == 1 ? "entry" : "entries")" }
-        if title(s, calendar: calendar) == shortDate(d) { return count ?? "" }
+        if title(s, calendar: calendar) == shortDate(d) { return count ?? "\u{00A0}" }
         return [shortDate(d), count].compactMap { $0 }.joined(separator: " · ")
     }
 

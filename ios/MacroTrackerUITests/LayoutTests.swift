@@ -25,11 +25,48 @@ final class LayoutTests: XCTestCase {
         try launch()
         app.buttons["Add food"].firstMatch.tap()
         for name in ["Fewer servings", "More servings", "Breakfast", "Lunch", "Dinner", "Snacks"] { checkTapArea(name) }
+        // VoiceOver reads the picked meal as selected, and only that one.
+        for name in ["Breakfast", "Snacks"] {
+            app.buttons[name].firstMatch.tap()
+            XCTAssertEqual(["Breakfast", "Lunch", "Dinner", "Snacks"].filter { app.buttons[$0].firstMatch.isSelected }, [name])
+        }
         app.buttons["Cancel"].tap()
         app.buttons["History"].firstMatch.tap()
         for name in ["List", "Calendar"] { checkTapArea(name) }
         app.buttons["Calendar"].firstMatch.tap()
         for name in ["Previous month", "Next month"] { checkTapArea(name) }
+    }
+
+    /// The empty day's button hugs its label, so only its own padding keeps the words inside the capsule.
+    /// Its frame is the capsule's bounds, because the glass is drawn on the button itself. The label is not
+    /// an element of its own (SwiftUI folds it into the button), so its letters are found in a screenshot.
+    func testAddFoodLabelClearsItsCapsule() throws {
+        for size in ["L", "XXXL", "AccessibilityL", "AccessibilityXXXL"] {
+            try launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+            // Three days back has nothing logged in the sample data. The toolbar's plus is "Add food".
+            for _ in 0..<3 { app.buttons["Previous day"].firstMatch.tap() }
+            let button = app.buttons.matching(NSPredicate(format: "label == %@", "Add Food")).firstMatch
+            guard button.waitForExistence(timeout: 10) else { XCTFail("No Add Food button at \(size)"); continue }
+            // It exists while off screen or under the tab bar too, where a screenshot would miss it.
+            let tabBar = app.tabBars.firstMatch
+            let bottom = tabBar.exists ? tabBar.frame.minY : app.frame.maxY
+            var inView: Bool { button.isHittable && button.frame.maxY <= bottom }
+            // The log is the last scroll view.
+            for _ in 0..<5 where !inView { app.scrollViews.allElementsBoundByIndex.last?.swipeUp() }
+            guard inView else { XCTFail("Add Food is out of reach at \(size): \(button.frame)"); continue }
+
+            let image = button.screenshot().image.cgImage!
+            let scale = CGFloat(image.width) / button.frame.width
+            let pixels = rgba(image)
+            // Blue over red: the indigo letters pass 110 in light and dark, the glass and its glow stay under 40.
+            let columns = stride(from: 0, to: pixels.count, by: 4)
+                .filter { Int(pixels[$0 + 2]) - Int(pixels[$0]) > 70 }
+                .map { $0 / 4 % image.width }
+            guard let first = columns.min(), let last = columns.max() else { XCTFail("No label in Add Food at \(size)"); continue }
+            let left = CGFloat(first) / scale, right = CGFloat(image.width - 1 - last) / scale
+            print("ADD FOOD \(size): capsule \(button.frame), clear \(left) left, \(right) right")
+            XCTAssertGreaterThanOrEqual(min(left, right), 16, "Label too close to the capsule's edge at \(size)")
+        }
     }
 
     /// Calories and protein stay level, and no figure takes a second line.
@@ -155,14 +192,20 @@ final class LayoutTests: XCTestCase {
         // Clear of the card's rounded corners.
         let strip = image.cropping(to: CGRect(x: 45 * scale, y: CGFloat(image.height) - 2 * scale - 1,
                                               width: CGFloat(image.width) - 90 * scale, height: 2 * scale))!
-        var pixels = [UInt8](repeating: 0, count: strip.width * strip.height * 4)
-        CGContext(data: &pixels, width: strip.width, height: strip.height, bitsPerComponent: 8, bytesPerRow: strip.width * 4,
-                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-            .draw(strip, in: CGRect(x: 0, y: 0, width: strip.width, height: strip.height))
+        let pixels = rgba(strip)
         // Blue only: text is dark in it, while the indigo progress line, which may end right at the edge, is not.
         let blue = stride(from: 2, to: pixels.count, by: 4).map { Int(pixels[$0]) }
         print("CUT LINE \(when): \(image.width)x\(image.height), blue \(blue.min()!) to \(blue.max()!)")
         XCTAssertLessThan(blue.max()! - blue.min()!, 60, "A line is cut at the fold, \(when)")
+    }
+
+    /// Four bytes a pixel, rows from the top.
+    private func rgba(_ image: CGImage) -> [UInt8] {
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        CGContext(data: &pixels, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            .draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return pixels
     }
 
     /// The log is always there, however little room large text leaves for it.

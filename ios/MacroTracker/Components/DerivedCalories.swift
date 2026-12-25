@@ -22,11 +22,7 @@ struct DerivedCalories: View {
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 8)
                     Text("From macros")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Theme.accent.opacity(0.16), in: .capsule)
+                        .tintedPill(Theme.accent, horizontalPadding: 8, tintOpacity: 0.16)
                 }
                 Text("\(p.kcalText) protein + \(c.kcalText) carbs + \(f.kcalText) fat")
                     .font(.caption2.monospaced())
@@ -35,9 +31,9 @@ struct DerivedCalories: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 18))
+            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: Theme.tileCorner))
             .overlay {
-                RoundedRectangle(cornerRadius: 18)
+                RoundedRectangle(cornerRadius: Theme.tileCorner)
                     .strokeBorder(.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
             .animation(.snappy(duration: 0.2), value: total)

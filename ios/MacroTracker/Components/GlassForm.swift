@@ -96,7 +96,8 @@ struct FormHint: View {
     }
 }
 
-/// A full-width glass button, such as Delete Entry. Destructive buttons get red text.
+/// The app's glass button with words on it. It fills a form's width (Delete Entry) and hugs its padded
+/// label inside a `ContentUnavailableView` (Add Food, Try Again). Destructive buttons get red text.
 struct FormButton: View {
     var title: String
     var role: ButtonRole?
@@ -112,6 +113,10 @@ struct FormButton: View {
         Button(role: role, action: action) {
             Text(title)
                 .fontWeight(.medium)
+                .multilineTextAlignment(.center)
+                // Where nothing stretches the button, this is all that keeps the label off the capsule's edges.
+                .padding(.horizontal, 24)
+                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .contentShape(.capsule)
         }

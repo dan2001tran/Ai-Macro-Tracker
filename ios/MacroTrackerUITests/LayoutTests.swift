@@ -25,6 +25,11 @@ final class LayoutTests: XCTestCase {
         try launch()
         app.buttons["Add food"].firstMatch.tap()
         for name in ["Fewer servings", "More servings", "Breakfast", "Lunch", "Dinner", "Snacks"] { checkTapArea(name) }
+        // VoiceOver reads the picked meal as selected, and only that one.
+        for name in ["Breakfast", "Snacks"] {
+            app.buttons[name].firstMatch.tap()
+            XCTAssertEqual(["Breakfast", "Lunch", "Dinner", "Snacks"].filter { app.buttons[$0].firstMatch.isSelected }, [name])
+        }
         app.buttons["Cancel"].tap()
         app.buttons["History"].firstMatch.tap()
         for name in ["List", "Calendar"] { checkTapArea(name) }

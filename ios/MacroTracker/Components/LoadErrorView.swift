@@ -12,7 +12,7 @@ struct LoadErrorView: View {
         } description: {
             Text(message)
         } actions: {
-            Button("Try Again") { Task { await retry() } }
+            FormButton("Try Again") { Task { await retry() } }
         }
     }
 }

@@ -34,7 +34,7 @@ struct NumberTile: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        InputBox(label: label, focused: focused, corner: 18, inset: inset, minHeight: 58, onTap: { focused = true }) {
+        InputBox(label: label, focused: focused, corner: Theme.tileCorner, inset: inset, minHeight: 58, onTap: { focused = true }) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 NumberField(value: $value)
                     .font(font)

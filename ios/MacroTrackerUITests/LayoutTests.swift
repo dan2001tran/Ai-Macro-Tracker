@@ -25,11 +25,36 @@ final class LayoutTests: XCTestCase {
         try launch()
         app.buttons["Add food"].firstMatch.tap()
         for name in ["Fewer servings", "More servings", "Breakfast", "Lunch", "Dinner", "Snacks"] { checkTapArea(name) }
+        // VoiceOver reads the picked meal as selected, and only that one.
+        for name in ["Breakfast", "Snacks"] {
+            app.buttons[name].firstMatch.tap()
+            XCTAssertEqual(["Breakfast", "Lunch", "Dinner", "Snacks"].filter { app.buttons[$0].firstMatch.isSelected }, [name])
+        }
         app.buttons["Cancel"].tap()
         app.buttons["History"].firstMatch.tap()
         for name in ["List", "Calendar"] { checkTapArea(name) }
         app.buttons["Calendar"].firstMatch.tap()
         for name in ["Previous month", "Next month"] { checkTapArea(name) }
+    }
+
+    /// The empty day's button hugs its label, so only its own padding keeps the words inside the capsule.
+    /// Its frame is the capsule's bounds, because the glass is drawn on the button itself.
+    func testAddFoodLabelClearsItsCapsule() throws {
+        for size in ["L", "XXXL", "AccessibilityL", "AccessibilityXXXL"] {
+            try launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+            // Three days back has nothing logged in the sample data. The toolbar's plus is "Add food".
+            for _ in 0..<3 { app.buttons["Previous day"].firstMatch.tap() }
+            let button = app.buttons.matching(NSPredicate(format: "label == %@", "Add Food")).firstMatch
+            // Large text can push it below the screen. The log is the last scroll view.
+            if !button.waitForExistence(timeout: 10) {
+                for _ in 0..<5 where !button.exists { app.scrollViews.allElementsBoundByIndex.last?.swipeUp() }
+            }
+            let label = button.staticTexts["Add Food"]
+            guard label.exists else { XCTFail("No Add Food button or label at \(size)"); continue }
+            let capsule = button.frame, words = label.frame
+            print("ADD FOOD \(size): capsule \(capsule), label \(words)")
+            XCTAssertTrue(capsule.insetBy(dx: 16, dy: 8).contains(words), "Label too close to the edge at \(size): \(words) in \(capsule)")
+        }
     }
 
     /// Calories and protein stay level, and no figure takes a second line.

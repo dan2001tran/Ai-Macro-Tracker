@@ -4,31 +4,26 @@ import SwiftUI
 struct DayDetailView: View {
     var date: String
     @Environment(AppModel.self) private var model
-    @State private var day: Day?
-    @State private var error: String?
+    /// This screen's own day, loaded by the same rules as Today's. Writes go through `model`, so Today reloads too.
+    @State private var shown = AppModel()
     @State private var editing: EntryEditorView.Mode?
     @State private var actionError: String?
 
     var body: some View {
-        Group {
-            if let day {
-                DayContent(
-                    day: day,
-                    onAdd: { editing = .add(date: date, prefill: nil) },
-                    onEdit: { editing = .edit($0) },
-                    onDelete: { entry in Task { await delete(entry) } }
-                )
-                .refreshable { await load() }
-            } else if let error {
-                LoadErrorView(title: "Can't load this day", message: error) { await load() }
-                    .clearOfFold()
-            } else {
-                ProgressView().clearOfFold()
-            }
-        }
+        DayContent(
+            date: date,
+            day: shown.day,
+            error: shown.error,
+            outline: model.outline,
+            onRetry: { await load() },
+            onAdd: { editing = .add(date: date, prefill: nil) },
+            onEdit: { editing = .edit($0) },
+            onDelete: { entry in Task { await delete(entry) } }
+        )
+        .refreshable { await load() }
         .background(GlowBackground())
         .navigationTitle(DayKey.title(date))
-        .navigationSubtitle(DayKey.subtitle(date, entries: day?.entries.count))
+        .navigationSubtitle(DayKey.subtitle(date, entries: shown.day?.entries.count))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Add food", systemImage: "plus") { editing = .add(date: date, prefill: nil) }
@@ -44,13 +39,9 @@ struct DayDetailView: View {
     }
 
     private func load() async {
-        guard let api = model.api else { error = APIError.notConfigured.localizedDescription; return }
-        do {
-            day = try await api.day(date)
-            error = nil
-        } catch {
-            self.error = error.localizedDescription
-        }
+        shown.api = model.api
+        shown.date = date
+        await shown.load()
     }
 
     private func delete(_ entry: Entry) async {

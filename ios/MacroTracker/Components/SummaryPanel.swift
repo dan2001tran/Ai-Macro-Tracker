@@ -82,7 +82,7 @@ struct SummaryPanel: View {
             HStack {
                 titleText
                 Spacer()
-                StandingPill(standing: standing)
+                StandingPill(standing: standing).pendingValue(bar: false)
             }
             .wholeLine()
         }
@@ -97,6 +97,7 @@ struct SummaryPanel: View {
         var unit: String
         var eaten: Double
         var target: Double
+        @Environment(\.dayValues) private var dayValues
 
         var body: some View {
             let left = target - eaten
@@ -105,7 +106,7 @@ struct SummaryPanel: View {
                     header.sharingWidth(with: peer)
                     VStack(alignment: .leading, spacing: 4) {
                         header.titleText.wholeLine()
-                        StandingPill(standing: header.standing).wholeLine()
+                        StandingPill(standing: header.standing).pendingValue(bar: false).wholeLine()
                     }
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -120,6 +121,7 @@ struct SummaryPanel: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                 }
+                .pendingValue()
                 .wholeLine()
                 .padding(.top, 12)
                 Text(unit == "kcal" ? "\(eaten.kcalText) / \(target.kcalText)" : "\(eaten.macroText) / \(target.macroText)")
@@ -127,9 +129,10 @@ struct SummaryPanel: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                    .pendingValue()
                     .wholeLine()
                     .padding(.top, 8)
-                AccentLine(fraction: target > 0 ? eaten / target : 0)
+                AccentLine(fraction: dayValues == .loaded && target > 0 ? eaten / target : 0)
                     .padding(.top, 12)
             }
             .padding(16)
@@ -153,6 +156,7 @@ struct SummaryPanel: View {
                     .monospaced()
                     .lineLimit(1)
                     .minimumScaleFactor(stacked ? 0.6 : 1)
+                    .pendingValue()
                     .wholeLine()
             }
             .font(.footnote)

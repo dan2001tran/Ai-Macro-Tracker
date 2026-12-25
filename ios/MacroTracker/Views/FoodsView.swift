@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Everything logged before, most-logged first. The plus logs one serving again; tap a row to adjust first.
+/// An iPhone Duo open on its side has room for the day being logged to, beside the list.
 struct FoodsView: View {
     @Environment(AppModel.self) private var model
     @State private var foods: [SavedFood] = []
@@ -10,52 +11,86 @@ struct FoodsView: View {
     @State private var answered: String?
     @State private var editing: EntryEditorView.Mode?
     @State private var actionError: String?
+    @State private var twoColumns = false
 
     var body: some View {
         NavigationStack {
             Group {
-                if let error {
-                    LoadErrorView(title: "Can't load foods", message: error) { await load() }
-                } else if answered == nil {
-                    ProgressView()
-                } else if foods.isEmpty {
-                    ContentUnavailableView(
-                        answered == "" ? "No saved foods yet" : "No matches",
-                        systemImage: "list.bullet.rectangle",
-                        description: Text(answered == "" ? "Anything you log shows up here so you can log it again with one tap." : "Try a shorter search.")
-                    )
-                } else {
+                if twoColumns {
+                    DayPanes { results } secondary: { loggingTo }
+                } else if error == nil, !foods.isEmpty {
                     ScrollView {
-                        VStack(spacing: 10) {
-                            CaptionRow(answered == "" ? "Most logged" : "Matches", loose: true) {
-                                Text(foods.count == 1 ? "1 food" : "\(foods.count) foods")
-                            }
-                            FormSection {
-                                ForEach(foods) { food in
-                                    HStack(spacing: 12) {
-                                        Button { editing = .add(date: model.date, prefill: food) } label: { FoodRow(food: food) }
-                                            .buttonStyle(.plain)
-                                        GlassIconButton("Log \(food.name)", systemImage: "plus") { Task { await log(food) } }
-                                            .padding(.trailing, 12)
-                                    }
-                                }
-                            }
-                        }
-                        .screenMargin()
-                        .padding(.bottom, 20)
+                        results
+                            .screenMargin()
+                            .padding(.bottom, 20)
                     }
+                } else {
+                    results.clearOfFold()
                 }
             }
             .background(GlowBackground())
+            .tracksTwoColumns($twoColumns)
             .navigationTitle("Foods")
-            .searchable(text: $query, prompt: "Search foods you've eaten")
+            .searchable(text: $query, prompt: "Search foods")
             .task(id: query) { await load() }
-            .refreshable { await load() }
+            .refreshable {
+                await load()
+                if twoColumns { await model.load() }
+            }
             .sheet(item: $editing) { mode in EntryEditorView(mode: mode) }
             .alert("Couldn't log", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
                 Button("OK") {}
             } message: {
                 Text(actionError ?? "")
+            }
+        }
+    }
+
+    /// The foods found, or why there are none.
+    @ViewBuilder
+    private var results: some View {
+        if let error {
+            LoadErrorView(title: "Can't load foods", message: error) { await load() }
+        } else if answered == nil {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if foods.isEmpty {
+            ContentUnavailableView(
+                answered == "" ? "No saved foods yet" : "No matches",
+                systemImage: "list.bullet.rectangle",
+                description: Text(answered == "" ? "Anything you log shows up here so you can log it again with one tap." : "Try a shorter search.")
+            )
+        } else {
+            VStack(spacing: 10) {
+                CaptionRow(answered == "" ? "Most logged" : "Matches", loose: true) {
+                    Text(foods.count == 1 ? "1 food" : "\(foods.count) foods")
+                }
+                FormSection {
+                    ForEach(foods) { food in
+                        HStack(spacing: 12) {
+                            Button { editing = .add(date: model.date, prefill: food) } label: { FoodRow(food: food) }
+                                .buttonStyle(.plain)
+                            GlassIconButton("Log \(food.name)", systemImage: "plus") { Task { await log(food) } }
+                                .padding(.trailing, 12)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The day a plus logs to, named, with its totals so far.
+    private var loggingTo: some View {
+        VStack(spacing: 10) {
+            CaptionRow(model.dateTitle, loose: true) {
+                Text(DayKey.subtitle(model.date, entries: model.day?.entries.count))
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("foods-day")
+            DayTotals(date: model.date, day: model.day, outline: model.outline, isLoading: model.day == nil && model.error == nil)
+                .environment(\.dayValues, model.day == nil ? .blank : .loaded)
+            if let error = model.error {
+                DayErrorCard(hasDay: model.day != nil, message: error) { await model.load() }
             }
         }
     }

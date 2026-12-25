@@ -2,8 +2,8 @@ import XCTest
 
 /// Measures what screenshots can't prove: tap areas, level figures and a reachable Save button.
 /// Needs the same local server as ScreenshotTests, and runs on an ordinary iPhone and a closed iPhone Duo.
-/// CI can't unfold a Duo, so run testDayPanes by hand in each open pose. When partly
-/// folded, set TEST_RUNNER_LAYOUT_FOLDED=1 for xcodebuild and run testFoldAtLargeText too.
+/// CI can't unfold a Duo, so run testDayPanes and the tests with "Beside" or "Forms" in their names by hand in
+/// each open pose. When partly folded, set TEST_RUNNER_LAYOUT_FOLDED=1 for xcodebuild and run testFoldAtLargeText too.
 @MainActor
 final class LayoutTests: XCTestCase {
     private var app: XCUIApplication!
@@ -111,12 +111,7 @@ final class LayoutTests: XCTestCase {
         let screen = app.windows.firstMatch.frame
         let calories = panel("Calories"), protein = panel("Protein"), logged = app.staticTexts["Logged"].firstMatch
         let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "P "))
-        if folded {
-            let fold = foldBand
-            for item in app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex {
-                XCTAssertFalse(item.frame.intersects(fold), "\(item.label) rests in the fold: \(item.frame)")
-            }
-        }
+        checkFoldIsClear("Today")
         guard screen.width > screen.height else {
             XCTAssertLessThan(protein.frame.maxY, logged.frame.minY, "The log is not below the summary")
             // Carbs and fat, then the gap between the cards.
@@ -196,6 +191,174 @@ final class LayoutTests: XCTestCase {
             try launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
             XCTAssertTrue(app.staticTexts["Logged"].firstMatch.exists, "The log is missing at \(size)")
         }
+    }
+
+    /// History shows a day beside the list or calendar on a display wider than tall. Elsewhere it opens on the
+    /// list, and a day covers it until Back.
+    func testHistoryDayBesideList() throws {
+        try launch(["-historyMode", "list"])
+        app.buttons["History"].firstMatch.tap()
+        let rows = app.buttons.matching(identifier: "day-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "History did not open on the list")
+        let logged = app.staticTexts["Logged"].firstMatch
+        guard isWide else {
+            XCTAssertFalse(logged.exists, "A day shows before one was opened")
+            let row = rows.firstMatch, title = dayTitle(row), figure = dayCalories(row)
+            XCTAssertFalse(row.isSelected, "A row is marked with no day beside it")
+            row.tap()
+            XCTAssertTrue(logged.waitForExistence(timeout: 10), "The day did not open")
+            XCTAssertTrue(app.staticTexts[title].firstMatch.exists, "The day is not \(title)")
+            XCTAssertTrue(app.staticTexts["\(figure) kcal"].firstMatch.waitForExistence(timeout: 10), "Not \(title)'s entries")
+            app.buttons["BackButton"].firstMatch.tap()
+            XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5), "Back did not return to the list")
+            XCTAssertTrue(logged.waitForNonExistence(timeout: 5), "The day is still showing")
+            return
+        }
+        XCTAssertTrue(logged.waitForExistence(timeout: 10), "No day beside the list")
+        XCTAssertGreaterThanOrEqual(rows.count, 2)
+        var title = ""
+        for index in [1, 0] {
+            let row = rows.element(boundBy: index)
+            title = dayTitle(row)
+            let figure = dayCalories(row)
+            row.tap()
+            let shown = app.staticTexts.matching(NSPredicate(format: "label == %@", "\(figure) kcal")).firstMatch
+            XCTAssertTrue(shown.waitForExistence(timeout: 10), "\(title)'s entries did not show")
+            XCTAssertGreaterThan(shown.frame.minX, row.frame.maxX, "The day is not beside the list")
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
+                .contains { $0.frame.minX > row.frame.maxX }, "The day is not titled \(title)")
+            XCTAssertEqual(rows.allElementsBoundByIndex.map(\.isSelected), (0..<rows.count).map { $0 == index }, "Wrong row marked")
+        }
+        checkFoldIsClear("History's list")
+
+        app.buttons["Calendar"].firstMatch.tap()
+        let cell = app.buttons[title].firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 5))
+        XCTAssertTrue(cell.isSelected, "\(title) is not marked in the calendar")
+        XCTAssertGreaterThanOrEqual(cell.frame.width, 43.9, "Calendar days are too narrow")
+        XCTAssertFalse(rows.firstMatch.exists, "The card under the calendar repeats the day")
+        checkFoldIsClear("History's calendar")
+        app.buttons["Previous month"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts[title].firstMatch.exists, "Changing month changed the day")
+    }
+
+    /// An edit beside the list changes that day's row without leaving the screen. It is undone afterwards.
+    func testEditBesideListUpdatesItsRow() throws {
+        try launch(["-historyMode", "list"])
+        try XCTSkipUnless(isWide, "Needs an iPhone Duo open on its side")
+        app.buttons["History"].firstMatch.tap()
+        let row = app.buttons.matching(identifier: "day-row").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        let before = dayCalories(row)
+        for button in ["More servings", "Fewer servings"] {
+            let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND identifier != %@", "P ", "day-row"))
+                .allElementsBoundByIndex.first { $0.frame.minX > row.frame.maxX }
+            guard let entry else { XCTFail("No entry beside the list"); return }
+            entry.tap()
+            app.buttons[button].firstMatch.tap()
+            app.buttons["Save"].firstMatch.tap()
+            let changed = expectation(for: NSPredicate { _, _ in
+                MainActor.assumeIsolated { (self.dayCalories(row) == before) == (button == "Fewer servings") }
+            }, evaluatedWith: nil)
+            wait(for: [changed], timeout: 10)
+        }
+    }
+
+    /// Foods names the day it logs to and shows its totals beside the list on a display wider than tall.
+    func testFoodsDayBesideList() async throws {
+        try launch()
+        app.buttons["Foods"].firstMatch.tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertEqual(search.placeholderValue, "Search foods")
+        let prompt = ("Search foods" as NSString).size(withAttributes: [.font: UIFont.preferredFont(forTextStyle: .body)])
+        XCTAssertGreaterThan(search.frame.width, prompt.width, "The search prompt is cut off")
+        XCTAssertTrue(app.staticTexts["Most logged"].waitForExistence(timeout: 10))
+        let day = app.descendants(matching: .any)["foods-day"].firstMatch, calories = panel("Calories")
+        guard isWide else {
+            XCTAssertFalse(day.exists || calories.exists, "The day's summary shows without room for it")
+            return
+        }
+        XCTAssertTrue(day.label.hasPrefix("Today"), "The summary does not name its day: \(day.label)")
+        let plus = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Log ")).firstMatch
+        XCTAssertLessThan(plus.frame.maxX, calories.frame.minX, "The summary is not beside the list")
+        checkFoldIsClear("Foods")
+
+        let before = calories.label, known = try await entryIDs()
+        plus.tap()
+        let changed = expectation(for: NSPredicate(format: "label != %@", before), evaluatedWith: calories)
+        await fulfillment(of: [changed], timeout: 10)
+        XCTAssertTrue(plus.isHittable, "Logging left Foods")
+        // Leave the sample day as it was for the tests after this one.
+        for id in try await entryIDs().subtracting(known) { _ = try await server("DELETE", "entries/\(id)") }
+    }
+
+    /// Settings and Daily Targets keep to a column that ends before the fold on a display wider than tall.
+    func testFormsStayNarrow() throws {
+        try launch()
+        app.buttons["Settings"].firstMatch.tap()
+        let link = app.buttons["Daily targets"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        if isWide {
+            for cell in app.cells.allElementsBoundByIndex {
+                XCTAssertLessThanOrEqual(cell.frame.width, 430)
+                XCTAssertLessThan(cell.frame.maxX, foldBand.minX)
+            }
+            checkFoldIsClear("Settings")
+        }
+        link.tap()
+        let fields = ["Protein", "Carbs", "Fat"].map { app.textFields[$0].firstMatch }
+        XCTAssertTrue(fields[0].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Save"].firstMatch.isHittable)
+        if isWide {
+            let form = fields.map(\.frame).reduce(fields[0].frame) { $0.union($1) }
+            XCTAssertLessThanOrEqual(form.width, 430)
+            XCTAssertLessThan(form.maxX, foldBand.minX)
+            checkFoldIsClear("Daily Targets")
+        }
+    }
+
+    /// Whether the display is wider than tall, as on an iPhone Duo open on its side. The app's own frame stays
+    /// portrait there; its window turns.
+    private var isWide: Bool {
+        let screen = app.windows.firstMatch.frame
+        return screen.width > screen.height
+    }
+
+    /// When partly folded, no text or button may rest in the fold.
+    private func checkFoldIsClear(_ screen: String) {
+        guard ProcessInfo.processInfo.environment["LAYOUT_FOLDED"] != nil else { return }
+        let fold = foldBand
+        for item in app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex {
+            XCTAssertFalse(item.frame.intersects(fold), "\(item.label) rests in the fold on \(screen): \(item.frame)")
+        }
+    }
+
+    /// A History row's day, "Yesterday" or "Tue, Dec 22", as the day's own title says it.
+    private func dayTitle(_ row: XCUIElement) -> String { row.staticTexts.firstMatch.label }
+
+    /// The calories eaten in a History row, "1,584" from "1,584 / 2,355 kcal".
+    private func dayCalories(_ row: XCUIElement) -> String {
+        let figures = row.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " kcal")).firstMatch.label
+        return figures.components(separatedBy: " ")[0]
+    }
+
+    private func entryIDs() async throws -> Set<Int> {
+        // The simulator's own day, which the server's timezone may not share.
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd"
+        let day = try JSONSerialization.jsonObject(with: await server("GET", "day?date=\(format.string(from: .now))")) as? [String: Any]
+        return Set((day?["entries"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? Int })
+    }
+
+    private func server(_ method: String, _ path: String) async throws -> Data {
+        let env = ProcessInfo.processInfo.environment
+        var request = URLRequest(url: URL(string: "\(env["SCREENSHOT_SERVER_URL"]!)/api/\(path)")!)
+        request.httpMethod = method
+        request.setValue("Bearer \(env["SCREENSHOT_TOKEN"]!)", forHTTPHeaderField: "Authorization")
+        return try await URLSession.shared.data(for: request).0
     }
 
     /// The centre 40 points of an open Duo, which the fold takes up.

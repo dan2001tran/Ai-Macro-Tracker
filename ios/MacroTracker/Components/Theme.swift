@@ -22,6 +22,16 @@ extension View {
         liquidGlass(in: .rect(cornerRadius: Theme.corner))
     }
 
+    /// The accent edge of the one thing being edited or shown: a focused input box, or the chosen day in a list.
+    func accentEdge(_ shown: Bool, corner: CGFloat = Theme.corner) -> some View {
+        overlay {
+            RoundedRectangle(cornerRadius: corner)
+                .strokeBorder(Theme.accent, lineWidth: 1.5)
+                .opacity(shown ? 1 : 0)
+                .allowsHitTesting(false)
+        }
+    }
+
     /// The small tinted capsule behind a word or two, such as a standing or "From macros".
     func tintedPill(_ tint: Color, horizontalPadding: CGFloat = 7, tintOpacity: Double = 0.14) -> some View {
         font(.caption2.weight(.semibold))
@@ -74,12 +84,17 @@ extension Shape {
     }
 }
 
+/// The ground of every screen, with a soft accent glow at the top left. The glow widens with an open iPhone
+/// Duo, so its right side isn't flat, and keeps one size on every phone.
 struct GlowBackground: View {
     var body: some View {
-        ZStack {
-            Color(.systemGroupedBackground)
-            RadialGradient(colors: [Theme.accent.opacity(0.3), .clear],
-                           center: UnitPoint(x: 0.25, y: 0.05), startRadius: 0, endRadius: 380)
+        GeometryReader { geo in
+            ZStack {
+                Color(.systemGroupedBackground)
+                // Up to 475 points wide, which covers a closed Duo, the glow is 380.
+                RadialGradient(colors: [Theme.accent.opacity(0.3), .clear],
+                               center: UnitPoint(x: 0.25, y: 0.05), startRadius: 0, endRadius: max(380, geo.size.width * 0.8))
+            }
         }
         .ignoresSafeArea()
     }

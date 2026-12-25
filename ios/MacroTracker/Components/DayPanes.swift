@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Places a day's summary and its log: two panes on an open iPhone Duo, one scrolling column everywhere
-/// else. Keep sheets, alerts and data outside it, because closing the Duo rebuilds what is inside.
+/// Places a day's summary and its log, or Foods' list and the day's summary: two panes on an open iPhone Duo,
+/// one scrolling column everywhere else. Keep sheets, alerts and data outside it, because closing the Duo rebuilds what is inside.
 /// To use it inside another pane, give it a compact `horizontalSizeClass` and it stays one column.
-struct DayPanes<Summary: View, Log: View>: View {
-    @ViewBuilder var summary: Summary
-    @ViewBuilder var log: Log
+struct DayPanes<Primary: View, Secondary: View>: View {
+    @ViewBuilder var primary: Primary
+    @ViewBuilder var secondary: Secondary
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -18,9 +18,9 @@ struct DayPanes<Summary: View, Log: View>: View {
                     panes(in: geo)
                 } else if let fold = geo.activeFold {
                     VStack(spacing: fold.height) {
-                        Pane(outerEdge: .leading, clips: true) { summary }.frame(height: fold.minY)
+                        Pane(outerEdge: .leading, clips: true) { primary }.frame(height: fold.minY)
                             .environment(\.hidesCutLines, true)
-                        Pane(outerEdge: .trailing, clips: true) { log }
+                        Pane(outerEdge: .trailing, clips: true) { secondary }
                     }
                 } else {
                     column
@@ -34,8 +34,8 @@ struct DayPanes<Summary: View, Log: View>: View {
     private var column: some View {
         ScrollView {
             VStack(spacing: 12) {
-                summary
-                log
+                primary
+                secondary
             }
             .screenMargin()
             .padding(.bottom, 20)
@@ -44,15 +44,17 @@ struct DayPanes<Summary: View, Log: View>: View {
 
     @available(iOS 27.1, *)
     private func panes(in geo: GeometryProxy) -> some View {
-        // Flat, the summary takes only its own height, up to half, so the log follows it directly.
-        // Folded, that would cut the log off at the fold, so the fold divides them.
+        // Stacked and flat, the summary takes only its own height, up to half, so the log follows it directly.
+        // Folded, that would cut the log off at the fold, so the fold divides them. Side by side, each
+        // pane has the full height, which Foods' long list needs.
         let folded = geo.activeFold != nil
+        let hugs = !folded && !geo.isWide
         return ArrangementView {
-            Pane(outerEdge: .leading, clips: folded || dynamicTypeSize.isAccessibilitySize) { summary }
-                .splitArrangementFixedLayoutSize(horizontal: false, vertical: !folded)
-                .splitArrangementLayoutSize(maxHeight: folded ? nil : geo.size.height / 2)
+            Pane(outerEdge: .leading, clips: folded || dynamicTypeSize.isAccessibilitySize) { primary }
+                .splitArrangementFixedLayoutSize(horizontal: false, vertical: hugs)
+                .splitArrangementLayoutSize(maxHeight: hugs ? geo.size.height / 2 : nil)
         } secondary: {
-            Pane(outerEdge: .trailing, clips: true) { log }
+            Pane(outerEdge: .trailing, clips: true) { secondary }
         }
         .arrangementViewStyle(.split)
         // Side by side, a title that left with the scrolling log would pull the summary up with it.
@@ -145,13 +147,39 @@ private struct ClearOfFold: ViewModifier {
     }
 }
 
-@available(iOS 27.1, *)
+extension View {
+    /// Keeps `fits` telling whether this screen has room for two columns: regular width and wider than tall, as
+    /// on an iPhone Duo open on its side. Use it on the whole screen, not on something inside a scroll view.
+    func tracksTwoColumns(_ fits: Binding<Bool>) -> some View { modifier(TwoColumnTracker(fits: fits)) }
+
+    /// While `on`, holds a form to one column on the left that ends before the fold of an iPhone Duo open on
+    /// its side. Changes nothing otherwise.
+    func sideColumn(_ on: Bool) -> some View {
+        frame(maxWidth: on ? 430 : .infinity).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct TwoColumnTracker: ViewModifier {
+    @Binding var fits: Bool
+    @State private var isWide = false
+    @Environment(\.horizontalSizeClass) private var width
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: Bool.self) { $0.isWide } action: { isWide = $0 }
+            .onChange(of: isWide && width == .regular, initial: true) { fits = $1 }
+    }
+}
+
 private extension GeometryProxy {
-    /// Whether the display is wider than tall, bars included.
+    /// Whether the display is wider than tall, bars and keyboard included.
     var isWide: Bool {
         size.width + safeAreaInsets.leading + safeAreaInsets.trailing > size.height + safeAreaInsets.top + safeAreaInsets.bottom
     }
+}
 
+@available(iOS 27.1, *)
+private extension GeometryProxy {
     /// The fold of a partly folded iPhone Duo. None when it is flat or closed.
     var activeFold: CGRect? { reservedRegions(kind: .division).first(where: \.isActive)?.frame }
 }

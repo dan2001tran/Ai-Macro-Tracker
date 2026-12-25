@@ -20,31 +20,9 @@ struct DayContent: View {
     var body: some View {
         let shown = day ?? outline
         DayPanes {
-            Group {
-                if let targets = shown.targets {
-                    SummaryPanel(date: date, totals: shown.totals, targets: targets)
-                } else {
-                    TotalsCard(totals: shown.totals)
-                }
-            }
-            // Setting targets starts from the loaded ones, so its link waits for them.
-            .disabled(day == nil)
-            .accessibilityHidden(day == nil)
-            .overlay {
-                if isLoading {
-                    Color.clear
-                        .allowsHitTesting(false)
-                        .accessibilityElement()
-                        .accessibilityLabel("Loading \(DayKey.title(date))")
-                }
-            }
-        } log: {
-            if let error {
-                FormSection {
-                    LoadErrorView(title: day == nil ? "Can't load this day" : "Can't refresh, so this may be out of date",
-                                  message: error, retry: onRetry)
-                }
-            }
+            DayTotals(date: date, day: day, outline: outline, isLoading: isLoading)
+        } secondary: {
+            if let error { DayErrorCard(hasDay: day != nil, message: error, retry: onRetry) }
             if day != nil || error == nil {
                 log(shown)
                     .disabled(day == nil)
@@ -122,6 +100,51 @@ struct DayContent: View {
     }
 
     private func announce(_ text: String) { AccessibilityNotification.Announcement(text).post() }
+}
+
+/// A day's summary, or its bare totals without targets. It holds its place, taking its shape from `outline`,
+/// while `day` is nil. Set `dayValues` around it to say how the missing values are drawn.
+struct DayTotals: View {
+    var date: String
+    var day: Day?
+    var outline: Day
+    var isLoading: Bool
+
+    var body: some View {
+        let shown = day ?? outline
+        Group {
+            if let targets = shown.targets {
+                SummaryPanel(date: date, totals: shown.totals, targets: targets)
+            } else {
+                TotalsCard(totals: shown.totals)
+            }
+        }
+        // Setting targets starts from the loaded ones, so its link waits for them.
+        .disabled(day == nil)
+        .accessibilityHidden(day == nil)
+        .overlay {
+            if isLoading {
+                Color.clear
+                    .allowsHitTesting(false)
+                    .accessibilityElement()
+                    .accessibilityLabel("Loading \(DayKey.title(date))")
+            }
+        }
+    }
+}
+
+/// A day's failed load as a card, with a retry. `hasDay` says whether older figures are still showing.
+struct DayErrorCard: View {
+    var hasDay: Bool
+    var message: String
+    var retry: @MainActor () async -> Void
+
+    var body: some View {
+        FormSection {
+            LoadErrorView(title: hasDay ? "Can't refresh, so this may be out of date" : "Can't load this day",
+                          message: message, retry: retry)
+        }
+    }
 }
 
 /// Totals when no daily targets are set yet, with the way to set them.

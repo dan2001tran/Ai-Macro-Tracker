@@ -21,7 +21,7 @@ struct DayContent: View {
 
     var body: some View {
         let shown = day ?? outline
-        DayPanes {
+        DayPanes(day: date) {
             DayTotals(date: date, day: day, outline: outline, isLoading: isLoading, onSetTargets: onSetTargets)
         } secondary: {
             if let error { DayErrorCard(hasDay: day != nil, message: error, retry: onRetry) }
@@ -69,6 +69,7 @@ struct DayContent: View {
                     ForEach(group.entries) { entry in
                         Button { onEdit(entry) } label: { EntryRow(entry: entry).pendingValue() }
                             .buttonStyle(.plain)
+                            .logRow(entry.id)
                             .contextMenu {
                                 Button("Delete", systemImage: "trash", role: .destructive) { onDelete(entry) }
                             }

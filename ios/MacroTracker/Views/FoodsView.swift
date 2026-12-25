@@ -12,6 +12,7 @@ struct FoodsView: View {
     @State private var editing: EntryEditorView.Mode?
     @State private var actionError: String?
     @State private var twoColumns = false
+    @State private var settingTargets = false
 
     var body: some View {
         NavigationStack {
@@ -37,6 +38,7 @@ struct FoodsView: View {
                 await load()
                 if twoColumns { await model.load() }
             }
+            .navigationDestination(isPresented: $settingTargets) { TargetsView() }
             .sheet(item: $editing) { mode in EntryEditorView(mode: mode) }
             .alert("Couldn't log", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
                 Button("OK") {}
@@ -87,7 +89,8 @@ struct FoodsView: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("foods-day")
-            DayTotals(date: model.date, day: model.day, outline: model.outline, isLoading: model.day == nil && model.error == nil)
+            DayTotals(date: model.date, day: model.day, outline: model.outline, isLoading: model.day == nil && model.error == nil,
+                      onSetTargets: { settingTargets = true })
                 .environment(\.dayValues, model.day == nil ? .blank : .loaded)
             if let error = model.error {
                 DayErrorCard(hasDay: model.day != nil, message: error) { await model.load() }

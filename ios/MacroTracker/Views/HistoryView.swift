@@ -21,6 +21,8 @@ struct HistoryView: View {
     @State private var month = Date.now
     /// The day picked in the list or calendar. It stays picked while the split changes shape.
     @State private var chosen: String?
+    /// The day tapped in the calendar for the month showing, whose card is under it on a phone.
+    @State private var picked: String?
     /// Which side shows when there is room for one: the list, or the chosen day over it.
     @State private var column = NavigationSplitViewColumn.sidebar
     @State private var columns = NavigationSplitViewVisibility.all
@@ -47,7 +49,7 @@ struct HistoryView: View {
         } detail: {
             NavigationStack {
                 if let shownDay {
-                    DayDetailView(date: shownDay, revision: revision, editing: $editing, onDeleted: edited)
+                    DayDetailView(date: shownDay, revision: revision, editing: $editing, onEdited: edited, onCovered: { open(shownDay) })
                 } else {
                     GlowBackground()
                 }
@@ -167,8 +169,10 @@ struct HistoryView: View {
         let marks = Dictionary(history.days.map { day in
             (day.date, history.targets.map(day.overallStanding) ?? .onTrack)
         }, uniquingKeysWith: { first, _ in first })
-        let picked = Binding { twoColumns ? shownDay : chosen } set: { day in
-            if twoColumns, let day { open(day) } else { chosen = day }
+        let selection = Binding { twoColumns ? shownDay : picked } set: { day in
+            picked = day
+            chosen = day
+            if twoColumns { column = .detail }
         }
         VStack(spacing: 12) {
             HStack {
@@ -184,7 +188,7 @@ struct HistoryView: View {
                 .padding(.trailing, -16)
             }
             .padding(.horizontal, 4)
-            MonthCalendar(month: month, marks: marks, loadedFrom: loadedFrom, selection: picked, calendar: calendar)
+            MonthCalendar(month: month, marks: marks, loadedFrom: loadedFrom, selection: selection, calendar: calendar)
             if history.targets != nil {
                 HStack(spacing: 14) {
                     legend(.onTrack, "On track")
@@ -200,9 +204,9 @@ struct HistoryView: View {
         // Beside the day itself, its card would only repeat it.
         if twoColumns {
             EmptyView()
-        } else if let key = chosenInMonth ?? defaultSelection(history), let day = history.days.first(where: { $0.date == key }) {
+        } else if let key = picked ?? defaultSelection(history), let day = history.days.first(where: { $0.date == key }) {
             dayCard(day, targets: history.targets)
-        } else if let key = chosenInMonth {
+        } else if let key = picked {
             Button { open(key) } label: {
                 CaptionRow(DayKey.title(key)) { Text("Nothing logged") }
             }
@@ -214,7 +218,14 @@ struct HistoryView: View {
     /// One day as its own raised glass card that opens the day, marked while that day is beside it.
     private func dayCard(_ day: DaySummary, targets: Macros?) -> some View {
         let isShown = twoColumns && day.date == shownDay
-        return Button { open(day.date) } label: { DaySummaryRow(day: day, targets: targets) }
+        return Button {
+            open(day.date)
+            // The calendar would otherwise open on another month than the day beside it.
+            if twoColumns, let date = DayKey.date(day.date) {
+                picked = day.date
+                month = date
+            }
+        } label: { DaySummaryRow(day: day, targets: targets) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("day-row")
             .accessibilityAddTraits(isShown ? .isSelected : [])
@@ -240,21 +251,15 @@ struct HistoryView: View {
 
     /// The most recent logged day in the month showing.
     private func defaultSelection(_ history: DaysResponse) -> String? {
-        history.days.first { isInMonth($0.date) }?.date
-    }
-
-    /// The chosen day, unless it was picked in another month than the one showing.
-    private var chosenInMonth: String? { chosen.flatMap { isInMonth($0) ? $0 : nil } }
-
-    private func isInMonth(_ day: String) -> Bool {
-        DayKey.date(day).map { calendar.isDate($0, equalTo: month, toGranularity: .month) } ?? false
+        history.days.first { day in
+            DayKey.date(day.date).map { calendar.isDate($0, equalTo: month, toGranularity: .month) } ?? false
+        }?.date
     }
 
     private func moveMonth(by months: Int) async {
         guard let next = calendar.date(byAdding: .month, value: months, to: month) else { return }
         month = next
-        // Beside the calendar, the day stays while the months go by.
-        if !twoColumns { chosen = nil }
+        picked = nil
         let start = calendar.dateInterval(of: .month, for: next)?.start ?? next
         if DayKey.string(start) < from {
             from = DayKey.string(start)

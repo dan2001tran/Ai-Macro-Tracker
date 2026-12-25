@@ -11,6 +11,8 @@ struct DayContent: View {
     var error: String?
     var outline: Day
     var onRetry: @MainActor () async -> Void
+    /// Opens Daily Targets. The caller owns the push, so folding an iPhone Duo can't close it.
+    var onSetTargets: () -> Void
     var onAdd: () -> Void
     var onEdit: (Entry) -> Void
     var onDelete: (Entry) -> Void
@@ -20,7 +22,7 @@ struct DayContent: View {
     var body: some View {
         let shown = day ?? outline
         DayPanes {
-            DayTotals(date: date, day: day, outline: outline, isLoading: isLoading)
+            DayTotals(date: date, day: day, outline: outline, isLoading: isLoading, onSetTargets: onSetTargets)
         } secondary: {
             if let error { DayErrorCard(hasDay: day != nil, message: error, retry: onRetry) }
             if day != nil || error == nil {
@@ -109,6 +111,7 @@ struct DayTotals: View {
     var day: Day?
     var outline: Day
     var isLoading: Bool
+    var onSetTargets: () -> Void
 
     var body: some View {
         let shown = day ?? outline
@@ -116,7 +119,7 @@ struct DayTotals: View {
             if let targets = shown.targets {
                 SummaryPanel(date: date, totals: shown.totals, targets: targets)
             } else {
-                TotalsCard(totals: shown.totals)
+                TotalsCard(totals: shown.totals, onSetTargets: onSetTargets)
             }
         }
         // Setting targets starts from the loaded ones, so its link waits for them.
@@ -150,6 +153,7 @@ struct DayErrorCard: View {
 /// Totals when no daily targets are set yet, with the way to set them.
 struct TotalsCard: View {
     var totals: Macros
+    var onSetTargets: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -165,7 +169,7 @@ struct TotalsCard: View {
                 .minimumScaleFactor(0.6)
                 .pendingValue()
                 .wholeLine()
-            NavigationLink("Set daily targets") { TargetsView() }
+            Button("Set daily targets", action: onSetTargets)
                 .font(.subheadline)
                 .wholeLine()
         }

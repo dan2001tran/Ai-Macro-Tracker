@@ -196,8 +196,10 @@ final class LayoutTests: XCTestCase {
     /// History shows a day beside the list or calendar on a display wider than tall. Elsewhere it opens on the
     /// list, and a day covers it until Back.
     func testHistoryDayBesideList() throws {
-        try launch(["-historyMode", "list"])
+        try launch()
         app.buttons["History"].firstMatch.tap()
+        // The app remembers the calendar. A launch argument would pin the choice for the whole test.
+        app.buttons["List"].firstMatch.tap()
         let rows = app.buttons.matching(identifier: "day-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "History did not open on the list")
         let logged = app.staticTexts["Logged"].firstMatch
@@ -244,9 +246,11 @@ final class LayoutTests: XCTestCase {
 
     /// An edit beside the list changes that day's row without leaving the screen. It is undone afterwards.
     func testEditBesideListUpdatesItsRow() throws {
-        try launch(["-historyMode", "list"])
+        try launch()
         try XCTSkipUnless(isWide, "Needs an iPhone Duo open on its side")
         app.buttons["History"].firstMatch.tap()
+        // The app remembers the calendar. A launch argument would pin the choice for the whole test.
+        app.buttons["List"].firstMatch.tap()
         let row = app.buttons.matching(identifier: "day-row").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
@@ -326,22 +330,24 @@ final class LayoutTests: XCTestCase {
         return screen.width > screen.height
     }
 
-    /// When partly folded, no text or button may rest in the fold.
+    /// When partly folded, no text, button or field may rest in the fold.
     private func checkFoldIsClear(_ screen: String) {
         guard ProcessInfo.processInfo.environment["LAYOUT_FOLDED"] != nil else { return }
         let fold = foldBand
-        for item in app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex {
+        for item in [app.staticTexts, app.buttons, app.textFields, app.secureTextFields, app.searchFields].flatMap(\.allElementsBoundByIndex) {
             XCTAssertFalse(item.frame.intersects(fold), "\(item.label) rests in the fold on \(screen): \(item.frame)")
         }
     }
 
     /// A History row's day, "Yesterday" or "Tue, Dec 22", as the day's own title says it.
-    private func dayTitle(_ row: XCUIElement) -> String { row.staticTexts.firstMatch.label }
+    private func dayTitle(_ row: XCUIElement) -> String { match("^(Yesterday|\\w+, \\w+ \\d+)", in: row) }
 
     /// The calories eaten in a History row, "1,584" from "1,584 / 2,355 kcal".
-    private func dayCalories(_ row: XCUIElement) -> String {
-        let figures = row.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " kcal")).firstMatch.label
-        return figures.components(separatedBy: " ")[0]
+    private func dayCalories(_ row: XCUIElement) -> String { match("[\\d,]+(?= / [\\d,]+ kcal)", in: row) }
+
+    private func match(_ pattern: String, in row: XCUIElement) -> String {
+        let label = row.label
+        return label.range(of: pattern, options: .regularExpression).map { String(label[$0]) } ?? "nothing like that in \(label)"
     }
 
     private func entryIDs() async throws -> Set<Int> {

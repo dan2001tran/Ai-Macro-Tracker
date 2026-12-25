@@ -7,11 +7,14 @@ struct DayDetailView: View {
     /// Counts the edits made from History. A new one reloads this day.
     var revision: Int
     @Binding var editing: EntryEditorView.Mode?
-    var onDeleted: () -> Void
+    var onEdited: () -> Void
+    /// Called when another screen covers this one, so folding keeps showing it.
+    var onCovered: () -> Void
     @Environment(AppModel.self) private var model
     /// This screen's own day, loaded by the same rules as Today's. Writes go through `model`, so Today reloads too.
     @State private var shown = AppModel()
     @State private var actionError: String?
+    @State private var settingTargets = false
 
     var body: some View {
         DayContent(
@@ -20,6 +23,7 @@ struct DayDetailView: View {
             error: shown.error,
             outline: model.outline,
             onRetry: { await load() },
+            onSetTargets: { settingTargets = true; onCovered() },
             onAdd: { editing = .add(date: date, prefill: nil) },
             onEdit: { editing = .edit($0) },
             onDelete: { entry in Task { await delete(entry) } }
@@ -40,6 +44,8 @@ struct DayDetailView: View {
         } message: {
             Text(actionError ?? "")
         }
+        .navigationDestination(isPresented: $settingTargets) { TargetsView() }
+        .onChange(of: settingTargets) { if !settingTargets { onEdited() } }
         .task(id: revision) { await load() }
     }
 
@@ -51,6 +57,6 @@ struct DayDetailView: View {
 
     private func delete(_ entry: Entry) async {
         actionError = await model.perform { api in try await api.delete(entry.id) }
-        onDeleted()
+        onEdited()
     }
 }

@@ -4,7 +4,7 @@ name: iOS
 # pull_request trigger would run the same macOS job twice and lengthen the runner queue.
 on:
   push:
-    paths: ["ios/**", "server/**", ".github/workflows/ios.yml", ".github/scripts/push-ci-output.sh", ".github/scripts/ci-simulator.sh", ".github/scripts/ci-server.sh", ".github/actions/mac-tools/**"]
+    paths: ["ios/**", "server/**", ".github/workflows/ios.yml", ".github/scripts/push-ci-output.sh", ".github/scripts/ci-simulator.sh", ".github/scripts/ci-simulator-stop.sh", ".github/scripts/ci-server.sh", ".github/actions/mac-tools/**"]
   workflow_dispatch:
 
 permissions:
@@ -69,40 +69,10 @@ jobs:
           TEST_RUNNER_SCREENSHOT_SERVER_URL: ${{ env.SERVER_URL }}
           TEST_RUNNER_SCREENSHOT_TOKEN: ci
         run: |
-          # The MacBook keeps simulators running between jobs, and a launch on a half-booted or
-          # long-running one fails ("Failed to get background assertion", "does not have a process
-          # ID", runner killed before connecting). Start each job from a fresh boot, wait until it
-          # has finished booting, and shut down at the end.
+          # Start from a fresh boot, wait until it has finished, and shut down at the end, so this
+          # job never inherits a simulator that an earlier job (or its leftover xcodebuild) used.
           xcrun simctl shutdown "$UDID" 2>/dev/null || true
-          trap on_exit EXIT
-          on_exit() {
-            rc=$?
-            # On a failure, show why the simulator killed the app or test runner (runningboardd
-            # logs each kill and its reason) and how much memory the Mac had, before shutting down.
-            if [ "$rc" -ne 0 ]; then
-              echo "::group::Simulator process kills (runningboardd)"
-              xcrun simctl spawn "$UDID" log show --last 15m --style compact \
-                --predicate 'process == "runningboardd" AND eventMessage CONTAINS[c] "macrotracker"' | tail -100 || true
-              echo "::endgroup::"
-              memory_pressure -Q || true
-              # The app was alive and the test runner never connected, so look on the Mac side too:
-              # other Xcode builds or test runs competing for testmanagerd, and its own log.
-              # The job log is public: print no command lines or paths of Dan's other work, only each
-              # process's pid, parent, name and whether it targets this job's simulator.
-              echo "::group::Other Xcode and test processes on this Mac"
-              for pid in $(pgrep -x xcodebuild; pgrep -x testmanagerd; pgrep -x Xcode); do
-                on_ci=no
-                ps -o args= -p "$pid" 2>/dev/null | grep -q "$UDID" && on_ci=yes
-                echo "pid $pid parent $(ps -o ppid= -p "$pid" | tr -d ' ') $(ps -o comm= -p "$pid" | xargs basename) on CI iPhone: $on_ci"
-              done
-              echo "::endgroup::"
-              echo "::group::testmanagerd log for this app (last 10 minutes)"
-              log show --last 10m --style compact --predicate 'process == "testmanagerd"' 2>/dev/null \
-                | grep -i -e macrotracker -e "$UDID" | tail -60 || true
-              echo "::endgroup::"
-            fi
-            xcrun simctl shutdown "$UDID" || true
-          }
+          trap '../.github/scripts/ci-simulator-stop.sh "$UDID" $?' EXIT
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           for appearance in light dark; do
@@ -132,7 +102,7 @@ jobs:
         working-directory: .
         env:
           # This workflow's push paths: a newer commit touching them starts a newer run.
-          TRIGGER_PATHS: ios server .github/workflows/ios.yml .github/scripts/push-ci-output.sh .github/scripts/ci-simulator.sh .github/scripts/ci-server.sh .github/actions/mac-tools
+          TRIGGER_PATHS: ios server .github/workflows/ios.yml .github/scripts/push-ci-output.sh .github/scripts/ci-simulator.sh .github/scripts/ci-simulator-stop.sh .github/scripts/ci-server.sh .github/actions/mac-tools
         run: .github/scripts/push-ci-output.sh "Update app screenshots" docs/screenshots
       # Its own artifact, not docs/screenshots: the README shows an ordinary iPhone. After the commit,
       # so a Duo failure can't hold back the README's images. A Mac without the Duo skips it.
@@ -151,35 +121,7 @@ jobs:
         run: |
           # A Duo simulator always boots closed, so restart it in case it was left unfolded.
           xcrun simctl shutdown "$UDID" 2>/dev/null || true
-          trap on_exit EXIT
-          on_exit() {
-            rc=$?
-            # On a failure, show why the simulator killed the app or test runner (runningboardd
-            # logs each kill and its reason) and how much memory the Mac had, before shutting down.
-            if [ "$rc" -ne 0 ]; then
-              echo "::group::Simulator process kills (runningboardd)"
-              xcrun simctl spawn "$UDID" log show --last 15m --style compact \
-                --predicate 'process == "runningboardd" AND eventMessage CONTAINS[c] "macrotracker"' | tail -100 || true
-              echo "::endgroup::"
-              memory_pressure -Q || true
-              # The app was alive and the test runner never connected, so look on the Mac side too:
-              # other Xcode builds or test runs competing for testmanagerd, and its own log.
-              # The job log is public: print no command lines or paths of Dan's other work, only each
-              # process's pid, parent, name and whether it targets this job's simulator.
-              echo "::group::Other Xcode and test processes on this Mac"
-              for pid in $(pgrep -x xcodebuild; pgrep -x testmanagerd; pgrep -x Xcode); do
-                on_ci=no
-                ps -o args= -p "$pid" 2>/dev/null | grep -q "$UDID" && on_ci=yes
-                echo "pid $pid parent $(ps -o ppid= -p "$pid" | tr -d ' ') $(ps -o comm= -p "$pid" | xargs basename) on CI iPhone: $on_ci"
-              done
-              echo "::endgroup::"
-              echo "::group::testmanagerd log for this app (last 10 minutes)"
-              log show --last 10m --style compact --predicate 'process == "testmanagerd"' 2>/dev/null \
-                | grep -i -e macrotracker -e "$UDID" | tail -60 || true
-              echo "::endgroup::"
-            fi
-            xcrun simctl shutdown "$UDID" || true
-          }
+          trap '../.github/scripts/ci-simulator-stop.sh "$UDID" $?' EXIT
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4

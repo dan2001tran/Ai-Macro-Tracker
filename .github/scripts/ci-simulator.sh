@@ -44,4 +44,14 @@ jq -r --arg u "$udid" --arg n "$name" \
   '.devices[][] | select(.name == $n and .udid != $u) | .udid' <<< "$devices" \
   | while read -r old; do xcrun simctl delete "$old" || true; done
 
+# A cancelled job can leave its xcodebuild running (its parent becomes 1), and it kills the next
+# job's app and test runner on the same simulator. The runner does one job at a time, so an orphan
+# aimed at CI's own device is always stale. Other Xcode work on the Mac is left alone.
+stale=$(ps -A -ww -o pid=,ppid=,ucomm=,command= \
+  | awk -v u="id=$udid" '$2 == 1 && $3 == "xcodebuild" && index($0, u) {print $1}')
+if [ -n "$stale" ]; then
+  echo "Ending xcodebuild left by a cancelled job: $(tr '\n' ' ' <<< "$stale")" >&2
+  xargs kill -9 <<< "$stale" 2>/dev/null || true
+fi
+
 echo "$udid"

@@ -48,24 +48,28 @@ final class LayoutTests: XCTestCase {
             let button = app.buttons.matching(NSPredicate(format: "label == %@", "Add Food")).firstMatch
             guard button.waitForExistence(timeout: 10) else { XCTFail("No Add Food button at \(size)"); continue }
             // It exists while off screen or under the tab bar too, where a screenshot would miss it.
+            // The app's own frame stays portrait on an open Duo; its window turns.
             let tabBar = app.tabBars.firstMatch
-            let bottom = tabBar.exists ? tabBar.frame.minY : app.frame.maxY
+            let bottom = tabBar.exists ? tabBar.frame.minY : app.windows.firstMatch.frame.maxY
             var inView: Bool { button.isHittable && button.frame.maxY <= bottom }
             // The log is the last scroll view.
             for _ in 0..<5 where !inView { app.scrollViews.allElementsBoundByIndex.last?.swipeUp() }
             guard inView else { XCTFail("Add Food is out of reach at \(size): \(button.frame)"); continue }
 
             let image = button.screenshot().image.cgImage!
-            let scale = CGFloat(image.width) / button.frame.width
+            // On an open Duo's side the image comes back a quarter turn round, so the capsule's width runs down it.
+            let turned = (image.width > image.height) != (button.frame.width > button.frame.height)
+            let length = turned ? image.height : image.width
+            let scale = CGFloat(length) / button.frame.width
             let pixels = rgba(image)
             // Blue over red: the indigo letters pass 110 in light and dark, the glass and its glow stay under 40.
-            let columns = stride(from: 0, to: pixels.count, by: 4)
+            let along = stride(from: 0, to: pixels.count, by: 4)
                 .filter { Int(pixels[$0 + 2]) - Int(pixels[$0]) > 70 }
-                .map { $0 / 4 % image.width }
-            guard let first = columns.min(), let last = columns.max() else { XCTFail("No label in Add Food at \(size)"); continue }
-            let left = CGFloat(first) / scale, right = CGFloat(image.width - 1 - last) / scale
-            print("ADD FOOD \(size): capsule \(button.frame), clear \(left) left, \(right) right")
-            XCTAssertGreaterThanOrEqual(min(left, right), 16, "Label too close to the capsule's edge at \(size)")
+                .map { turned ? $0 / 4 / image.width : $0 / 4 % image.width }
+            guard let first = along.min(), let last = along.max() else { XCTFail("No label in Add Food at \(size)"); continue }
+            let start = CGFloat(first) / scale, end = CGFloat(length - 1 - last) / scale
+            print("ADD FOOD \(size): capsule \(button.frame), image turned \(turned), clear \(start) and \(end) at its ends")
+            XCTAssertGreaterThanOrEqual(min(start, end), 16, "Label too close to the capsule's edge at \(size)")
         }
     }
 
@@ -108,15 +112,17 @@ final class LayoutTests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)))
         sleep(1)
         XCTAssertEqual(bar.map(\.frame), before, "The sheet's bar moved")
+        // The app's own frame stays portrait on an open Duo; its window turns.
+        let screen = app.windows.firstMatch.frame
         for button in bar {
-            XCTAssertTrue(app.frame.contains(button.frame) && button.isHittable, "\(button.label) is out of reach")
+            XCTAssertTrue(screen.contains(button.frame) && button.isHittable, "\(button.label) is out of reach")
         }
         app.buttons["Cancel"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Cancel did not close the sheet")
     }
 
     /// The summary stays still beside the log when the display is wider than tall, and sits above it otherwise.
-    func testDayPanes() throws {
+    func testDayPanes() async throws {
         try launch()
         let folded = ProcessInfo.processInfo.environment["LAYOUT_FOLDED"] != nil
         // The app's own frame stays portrait on an open Duo; its window turns.
@@ -133,6 +139,11 @@ final class LayoutTests: XCTestCase {
                 XCTAssertLessThan(logged.frame.minY - protein.frame.maxY, 80, "Gap below the summary")
             }
             return
+        }
+        if rows.count < 5 {
+            // Seven rows fit at the usual text size and overflow at XXXL, which five don't.
+            try await addTemporaryEntries(7 - rows.count)
+            try launch()
         }
         XCTAssertLessThan(protein.frame.maxX, logged.frame.minX, "The log is not beside the summary")
         XCTAssertGreaterThanOrEqual(rows.count, 5)
@@ -368,20 +379,36 @@ final class LayoutTests: XCTestCase {
         return label.range(of: pattern, options: .regularExpression).map { String(label[$0]) } ?? "nothing like that in \(label)"
     }
 
-    private func entryIDs() async throws -> Set<Int> {
-        // The simulator's own day, which the server's timezone may not share.
+    /// Logs small entries on today and deletes exactly those when the test ends, passed or failed.
+    private func addTemporaryEntries(_ count: Int) async throws {
+        for number in 1...count {
+            let entry: [String: Any] = ["date": today, "name": "Test snack \(number)", "serving": "1 piece",
+                                        "kcal": 10, "protein_g": 1, "carbs_g": 1, "fat_g": 0]
+            let saved = try JSONSerialization.jsonObject(with: await server("POST", "entries", body: entry)) as? [String: Any]
+            let id = try XCTUnwrap(saved?["id"] as? Int, "The server did not save a temporary entry")
+            addTeardownBlock { @MainActor in _ = try await self.server("DELETE", "entries/\(id)") }
+        }
+    }
+
+    /// The simulator's own day, which the server's timezone may not share.
+    private var today: String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "yyyy-MM-dd"
-        let day = try JSONSerialization.jsonObject(with: await server("GET", "day?date=\(format.string(from: .now))")) as? [String: Any]
+        return format.string(from: .now)
+    }
+
+    private func entryIDs() async throws -> Set<Int> {
+        let day = try JSONSerialization.jsonObject(with: await server("GET", "day?date=\(today)")) as? [String: Any]
         return Set((day?["entries"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? Int })
     }
 
-    private func server(_ method: String, _ path: String) async throws -> Data {
+    private func server(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> Data {
         let env = ProcessInfo.processInfo.environment
         var request = URLRequest(url: URL(string: "\(env["SCREENSHOT_SERVER_URL"]!)/api/\(path)")!)
         request.httpMethod = method
         request.setValue("Bearer \(env["SCREENSHOT_TOKEN"]!)", forHTTPHeaderField: "Authorization")
+        if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
         return try await URLSession.shared.data(for: request).0
     }
 

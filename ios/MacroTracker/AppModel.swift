@@ -6,25 +6,40 @@ import Observation
 final class AppModel {
     var api: API?
     var date = DayKey.string(.now)
+    /// What the server last said about `date`. Nil until it answers, never another day's.
     var day: Day?
     var error: String?
-    var isLoading = false
+    /// The shape of the last day shown, for DayContent to hold its place with while `day` is nil.
+    private(set) var outline = Day.outline
+    private var loads = 0
+    private var request: Task<Day, Error>?
 
+    /// Fetches the selected day. Only the newest request for the date still selected may change what shows.
     func load() async {
-        guard let api else { return }
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            day = try await api.day(date)
+        guard let api else { error = APIError.notConfigured.localizedDescription; return }
+        loads += 1
+        let load = loads, date = date
+        if day == nil { error = nil }
+        // In its own task, so a cancelled pull to refresh can't leave the day waiting for a reply it dropped.
+        request?.cancel()
+        let request = Task { try await api.day(date) }
+        self.request = request
+        let result = await request.result
+        guard load == loads, date == self.date else { return }
+        switch result {
+        case .success(let loaded):
+            day = loaded
+            outline = loaded.outline
             error = nil
-        } catch {
-            self.error = error.localizedDescription
+        case .failure(let failure):
+            error = failure.localizedDescription
         }
     }
 
     func shift(days: Int) {
         date = DayKey.shifted(date, by: days)
         day = nil
+        error = nil
         Task { await load() }
     }
 

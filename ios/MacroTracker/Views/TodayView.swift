@@ -7,24 +7,19 @@ struct TodayView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let day = model.day {
-                    DayContent(
-                        day: day,
-                        onAdd: { editing = .add(date: day.date, prefill: nil) },
-                        onEdit: { editing = .edit($0) },
-                        onDelete: { entry in
-                            Task { actionError = await model.perform { api in try await api.delete(entry.id) } }
-                        }
-                    )
-                    .refreshable { await model.load() }
-                } else if let error = model.error {
-                    LoadErrorView(title: "Can't load this day", message: error) { await model.load() }
-                        .clearOfFold()
-                } else {
-                    ProgressView().clearOfFold()
+            DayContent(
+                date: model.date,
+                day: model.day,
+                error: model.error,
+                outline: model.outline,
+                onRetry: { await model.load() },
+                onAdd: { editing = .add(date: model.date, prefill: nil) },
+                onEdit: { editing = .edit($0) },
+                onDelete: { entry in
+                    Task { actionError = await model.perform { api in try await api.delete(entry.id) } }
                 }
-            }
+            )
+            .refreshable { await model.load() }
             .background(GlowBackground())
             .navigationTitle(model.dateTitle)
             .navigationSubtitle(DayKey.subtitle(model.date, entries: model.day?.entries.count))

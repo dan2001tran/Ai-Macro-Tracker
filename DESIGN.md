@@ -26,3 +26,17 @@ World: "Linear glass" (seed:ef84ccd28fd60173, re-roll 1). Platform: iOS 26, Swif
 - Two columns appear only where the space is regular width and wider than tall (`tracksTwoColumns()`): an iPhone Duo open on its side, flat or folded like a book. There, History shows its list or calendar beside the chosen day (`NavigationSplitView`, the day always one column), Foods shows its list beside the day a plus logs to (`DayPanes`), and Settings and Daily Targets keep to one column of at most 430 pt on the left (`sideColumn()`). Everywhere else they are the phone layout.
 - The chosen one of several cards carries `accentEdge()`, the edge a focused `InputBox` has. Only mark a day in the list while it is showing beside it.
 - `GlowBackground` widens with the display above 475 pt and is one size on every phone.
+- Folding or unfolding keeps the chosen day, the month showing, and half-typed entries and targets. Keep sheets, alerts and data outside `DayPanes`, which rebuilds its contents when the Duo closes.
+- The entry form keeps Cancel and Save in a bar of their own at the top, so on a closed iPhone Duo they don't scroll away with the form.
+
+## iPhone Duo poses
+
+The rules above, by pose. The fold runs top to bottom when the Duo is on its side and left to right when it is upright.
+
+| Pose | Today | History, Foods, Settings, Daily Targets |
+|---|---|---|
+| Closed | One scrolling column | Phone layout |
+| Open on its side | Summary beside log | History and Foods in two columns; Settings and Daily Targets in one on the left |
+| Partly folded like a book | The same, divided at the fold | The same, clear of the fold |
+| Open upright | Summary above log, each scrolling on its own; one column at the three largest text sizes | Phone layout |
+| Partly folded like a laptop | Summary above the fold, log below it | Phone layout |

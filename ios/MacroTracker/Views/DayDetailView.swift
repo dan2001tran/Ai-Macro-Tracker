@@ -12,21 +12,18 @@ struct DayDetailView: View {
     var body: some View {
         Group {
             if let day {
-                ScrollView {
-                    DayContent(
-                        day: day,
-                        onAdd: { editing = .add(date: date, prefill: nil) },
-                        onEdit: { editing = .edit($0) },
-                        onDelete: { entry in Task { await delete(entry) } }
-                    )
-                    .screenMargin()
-                    .padding(.bottom, 20)
-                }
+                DayContent(
+                    day: day,
+                    onAdd: { editing = .add(date: date, prefill: nil) },
+                    onEdit: { editing = .edit($0) },
+                    onDelete: { entry in Task { await delete(entry) } }
+                )
                 .refreshable { await load() }
             } else if let error {
                 LoadErrorView(title: "Can't load this day", message: error) { await load() }
+                    .clearOfFold()
             } else {
-                ProgressView()
+                ProgressView().clearOfFold()
             }
         }
         .background(GlowBackground())

@@ -7,16 +7,18 @@ struct DayPanes<Summary: View, Log: View>: View {
     @ViewBuilder var summary: Summary
     @ViewBuilder var log: Log
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         if #available(iOS 27.1, *), width == .regular {
             GeometryReader { geo in
-                let folded = geo.activeFold != nil
+                // Flat, the summary takes only its own height, so the log follows it directly. Folded, that
+                // would cut the log off at the fold, and at accessibility sizes it would leave the log a
+                // sliver, so there the panes share the height.
+                let hugs = geo.activeFold == nil && !dynamicTypeSize.isAccessibilitySize
                 ArrangementView {
-                    Pane(outerEdge: .leading, clips: folded) { summary }
-                        // Flat, the summary takes only its own height, so the log follows it directly.
-                        // Folded, that would cut the log off at the fold, so the fold divides them.
-                        .splitArrangementFixedLayoutSize(horizontal: false, vertical: !folded)
+                    Pane(outerEdge: .leading, clips: !hugs) { summary }
+                        .splitArrangementFixedLayoutSize(horizontal: false, vertical: hugs)
                 } secondary: {
                     Pane(outerEdge: .trailing, clips: true) { log }
                 }

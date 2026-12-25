@@ -22,3 +22,4 @@ World: "Linear glass" (seed:ef84ccd28fd60173, re-roll 1). Platform: iOS 26, Swif
 - Numbers never wrap: value and unit sit on one baseline. A standing stays on one line too. When two parts don't fit side by side, they stack (the standing under its title, fat under carbs), and cells in the same row stack together so their figures stay level.
 - Side margins come from `screenMargin()`: 20 pt, or none beside a vertical system bar (iPhone Duo), which already leaves that room.
 - Every tap area is at least 44x44 pt, even where the drawing is smaller.
+- A day is a summary and a log, placed by `DayPanes`: side by side on an open iPhone Duo held sideways, stacked when upright, divided at the fold when partly folded, one scrolling column on every other display. Loading and error messages use `clearOfFold()`.

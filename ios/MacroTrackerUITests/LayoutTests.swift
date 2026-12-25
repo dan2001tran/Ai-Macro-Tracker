@@ -2,7 +2,8 @@ import XCTest
 
 /// Measures what screenshots can't prove: tap areas, level figures and a reachable Save button.
 /// Needs the same local server as ScreenshotTests, and runs on an ordinary iPhone and a closed iPhone Duo.
-/// CI can't unfold a Duo, so run testDayPanes by hand in each open pose, with LAYOUT_FOLDED=1 when partly folded.
+/// CI can't unfold a Duo, so run testDayPanes by hand in each open pose, with
+/// TEST_RUNNER_LAYOUT_FOLDED=1 set for xcodebuild when partly folded.
 @MainActor
 final class LayoutTests: XCTestCase {
     private var app: XCUIApplication!
@@ -94,17 +95,23 @@ final class LayoutTests: XCTestCase {
         guard screen.width > screen.height else {
             XCTAssertLessThan(protein.frame.maxY, logged.frame.minY, "The log is not below the summary")
             // Carbs and fat, then the gap between the cards.
-            if !folded { XCTAssertLessThan(logged.frame.minY - protein.frame.maxY, 80, "Gap below the summary") }
+            if folded {
+                XCTAssertGreaterThanOrEqual(logged.frame.minY, screen.midY + 20, "The log does not start below the fold")
+            } else {
+                XCTAssertLessThan(logged.frame.minY - protein.frame.maxY, 80, "Gap below the summary")
+            }
             return
         }
         XCTAssertLessThan(protein.frame.maxX, logged.frame.minX, "The log is not beside the summary")
         XCTAssertGreaterThanOrEqual(rows.count, 5)
         for row in rows.allElementsBoundByIndex { XCTAssertTrue(screen.contains(row.frame), "\(row.label) needs scrolling") }
+
+        // Larger text, so the log is long enough to scroll.
+        try launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
         let before = [calories.frame, protein.frame], top = logged.frame.minY
         let start = rows.element(boundBy: 2).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        // Held at the end, because a log that fits springs back when let go.
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)))
-        print("PANES summary \(before), log top \(top) then \(logged.frame.minY)")
+        XCTAssertLessThan(logged.frame.minY, top, "The log did not scroll")
         XCTAssertEqual([calories.frame, protein.frame], before, "Scrolling the log moved the summary")
     }
 

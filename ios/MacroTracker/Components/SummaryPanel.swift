@@ -10,19 +10,24 @@ struct SummaryPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            let sideBySide = HStack(spacing: 0) {
+                calories
+                Divider()
+                protein
+            }
+            .fixedSize(horizontal: false, vertical: true)
             if dynamicTypeSize.isAccessibilitySize {
-                VStack(spacing: 0) {
-                    calories
-                    Divider()
-                    protein
+                // Only an open iPhone Duo held upright has the width for both at these sizes.
+                ViewThatFits(in: .horizontal) {
+                    sideBySide
+                    VStack(spacing: 0) {
+                        calories
+                        Divider()
+                        protein
+                    }
                 }
             } else {
-                HStack(spacing: 0) {
-                    calories
-                    Divider()
-                    protein
-                }
-                .fixedSize(horizontal: false, vertical: true)
+                sideBySide
             }
             Divider()
             ViewThatFits(in: .horizontal) {

@@ -12,28 +12,43 @@ struct DayPanes<Summary: View, Log: View>: View {
     var body: some View {
         if #available(iOS 27.1, *), width == .regular {
             GeometryReader { geo in
-                // Flat, the summary takes only its own height, so the log follows it directly. Folded, that
-                // would cut the log off at the fold, and at accessibility sizes it would leave the log a
-                // sliver, so there the panes share the height.
-                let hugs = geo.activeFold == nil && !dynamicTypeSize.isAccessibilitySize
-                ArrangementView {
-                    Pane(outerEdge: .leading, clips: !hugs) { summary }
-                        .splitArrangementFixedLayoutSize(horizontal: false, vertical: hugs)
-                } secondary: {
-                    Pane(outerEdge: .trailing, clips: true) { log }
+                // From this size up, the title leaves an upright Duo's content area wider than tall, and
+                // the arrangement then drops the log instead of stacking it.
+                if geo.isWide || dynamicTypeSize < .accessibility3 {
+                    panes(in: geo)
+                } else {
+                    column
                 }
-                .arrangementViewStyle(.split)
             }
         } else {
-            ScrollView {
-                VStack(spacing: 12) {
-                    summary
-                    log
-                }
-                .screenMargin()
-                .padding(.bottom, 20)
-            }
+            column
         }
+    }
+
+    private var column: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                summary
+                log
+            }
+            .screenMargin()
+            .padding(.bottom, 20)
+        }
+    }
+
+    @available(iOS 27.1, *)
+    private func panes(in geo: GeometryProxy) -> some View {
+        // Flat, the summary takes only its own height, up to half, so the log follows it directly.
+        // Folded, that would cut the log off at the fold, so the fold divides them.
+        let folded = geo.activeFold != nil
+        return ArrangementView {
+            Pane(outerEdge: .leading, clips: folded || dynamicTypeSize.isAccessibilitySize) { summary }
+                .splitArrangementFixedLayoutSize(horizontal: false, vertical: !folded)
+                .splitArrangementLayoutSize(maxHeight: folded ? nil : geo.size.height / 2)
+        } secondary: {
+            Pane(outerEdge: .trailing, clips: true) { log }
+        }
+        .arrangementViewStyle(.split)
     }
 }
 
@@ -80,6 +95,11 @@ extension View {
 
 @available(iOS 27.1, *)
 private extension GeometryProxy {
+    /// Whether the display is wider than tall, bars included.
+    var isWide: Bool {
+        size.width + safeAreaInsets.leading + safeAreaInsets.trailing > size.height + safeAreaInsets.top + safeAreaInsets.bottom
+    }
+
     /// The fold of a partly folded iPhone Duo. None when it is flat or closed.
     var activeFold: CGRect? { reservedRegions(kind: .division).first(where: \.isActive)?.frame }
 }

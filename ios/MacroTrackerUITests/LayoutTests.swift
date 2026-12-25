@@ -82,7 +82,8 @@ final class LayoutTests: XCTestCase {
     func testDayPanes() throws {
         try launch()
         let folded = ProcessInfo.processInfo.environment["LAYOUT_FOLDED"] != nil
-        let screen = app.frame
+        // The app's own frame stays portrait on an open Duo; its window turns.
+        let screen = app.windows.firstMatch.frame
         let calories = panel("Calories"), protein = panel("Protein"), logged = app.staticTexts["Logged"].firstMatch
         let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "P "))
         if folded {
@@ -113,6 +114,14 @@ final class LayoutTests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)))
         XCTAssertLessThan(logged.frame.minY, top, "The log did not scroll")
         XCTAssertEqual([calories.frame, protein.frame], before, "Scrolling the log moved the summary")
+    }
+
+    /// The log is always there, however little room large text leaves for it.
+    func testLogAtLargeText() throws {
+        for size in ["XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"] {
+            try launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+            XCTAssertTrue(app.staticTexts["Logged"].firstMatch.exists, "The log is missing at \(size)")
+        }
     }
 
     private func checkTapArea(_ name: String) {

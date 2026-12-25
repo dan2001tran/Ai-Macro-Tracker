@@ -49,6 +49,8 @@ struct DayPanes<Summary: View, Log: View>: View {
             Pane(outerEdge: .trailing, clips: true) { log }
         }
         .arrangementViewStyle(.split)
+        // Side by side, a title that left with the scrolling log would pull the summary up with it.
+        .toolbarMinimizationBehavior(geo.isWide ? .never : .automatic, for: .navigationBar)
     }
 }
 

@@ -82,6 +82,15 @@ struct EntryEditorView: View {
             .interactiveDismissDisabled(saving)
             .onAppear(perform: populate)
         }
+        .modifier(PinnedBar())
+    }
+
+    /// Keeps Cancel and Save in a bar of their own on a closed iPhone Duo, where they otherwise
+    /// scroll off the top with the form.
+    private struct PinnedBar: ViewModifier {
+        func body(content: Content) -> some View {
+            if #available(iOS 27.1, *) { content.toolbarVerticalBehavior(.disabled) } else { content }
+        }
     }
 
     private var isEdit: Bool { if case .edit = mode { true } else { false } }

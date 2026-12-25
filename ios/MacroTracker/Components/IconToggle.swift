@@ -24,14 +24,16 @@ struct IconToggle<Option: IconToggleOption>: View {
                         .foregroundStyle(isOn ? Color.white : Theme.accent)
                         .frame(width: width, height: height)
                         .background { if isOn { Capsule().gem() } }
-                        .contentShape(.capsule)
+                        // The glass around the capsule takes taps too, which makes each side 44 points tall.
+                        .frame(width: max(width, 44), height: max(height + 8, 44))
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(option.title)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
-        .padding(4)
+        .padding(.horizontal, 4)
         .liquidGlass(in: .capsule, interactive: true)
         .animation(.snappy(duration: 0.2), value: selection)
         // It sits in the toolbar, so it grows with text only up to the largest standard size.

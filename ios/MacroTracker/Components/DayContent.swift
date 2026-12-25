@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One day's totals and the entries logged on it. Today shows it for the selected day and History
-/// opens it for an earlier one, so both screens stay identical. The caller owns scrolling and padding.
+/// opens it for an earlier one, so both screens stay identical. The caller owns scrolling and margins.
 struct DayContent: View {
     var day: Day
     var onAdd: () -> Void
@@ -58,9 +58,12 @@ struct TotalsCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(totals.kcal.kcalText) kcal")
                 .font(.system(.largeTitle, design: .monospaced, weight: .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             MacroSplit(totals)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .minimumScaleFactor(0.6)
             NavigationLink("Set daily targets") { TargetsView() }
                 .font(.subheadline)
         }

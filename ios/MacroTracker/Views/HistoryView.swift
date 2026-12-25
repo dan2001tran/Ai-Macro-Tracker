@@ -32,7 +32,7 @@ struct HistoryView: View {
                             case .calendar: calendarMode(history)
                             }
                         }
-                        .padding(.horizontal, 20)
+                        .screenMargin()
                         .padding(.bottom, 20)
                     }
                     .refreshable { await load() }
@@ -109,11 +109,14 @@ struct HistoryView: View {
             HStack {
                 Text(month.formatted(.dateTime.month(.wide).year())).font(.headline)
                 Spacer()
-                Button("Previous month", systemImage: "chevron.left") { Task { await moveMonth(by: -1) } }
-                    .labelStyle(.iconOnly)
-                Button("Next month", systemImage: "chevron.right") { Task { await moveMonth(by: 1) } }
-                    .labelStyle(.iconOnly)
-                    .disabled(calendar.isDate(month, equalTo: .now, toGranularity: .month))
+                HStack(spacing: 0) {
+                    monthArrow("Previous month", "chevron.left", by: -1)
+                    monthArrow("Next month", "chevron.right", by: 1)
+                        .disabled(calendar.isDate(month, equalTo: .now, toGranularity: .month))
+                }
+                // The tap areas reach into the card's own padding, so the row keeps its height and edge.
+                .padding(.vertical, -12)
+                .padding(.trailing, -16)
             }
             .padding(.horizontal, 4)
             MonthCalendar(month: month, marks: marks, selection: $selected, calendar: calendar)
@@ -146,6 +149,15 @@ struct HistoryView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("day-row")
             .glassCard()
+    }
+
+    private func monthArrow(_ title: String, _ systemImage: String, by months: Int) -> some View {
+        Button { Task { await moveMonth(by: months) } } label: {
+            Image(systemName: systemImage)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel(title)
     }
 
     private func legend(_ standing: Standing, _ text: String) -> some View {

@@ -17,6 +17,8 @@ World: "Linear glass" (seed:ef84ccd28fd60173, re-roll 1). Platform: iOS 26, Swif
 
 - Calories and protein lead, side by side, each with a standing pill. Carbs and fat are one quiet row.
 - Colour only where it means something: the accent line, the tab, a standing, the field being edited. The one exception is depth: glass surfaces carry a faint accent shade along the bottom edge and an accent-tinted shadow. Nothing else is tinted.
-- Buttons over the glow use the same glass: `FormButton` for full-width actions (Add Food on an empty day, Delete Entry), `GlassIconButton` for icon-only ones (Foods' plus). Not the stock `.buttonStyle(.glass)`, which lacks the edge and accent shadow.
+- Buttons over the glow use the same glass: `FormButton` for full-width actions (Add Food on an empty day, Delete Entry), `GlassIconButton` for icon-only ones (Foods' plus, the servings stepper). Not the stock `.buttonStyle(.glass)`, which lacks the edge and accent shadow.
 - Glass is for containers that float over the glow. On forms, each input is its own glass box (`InputBox`) with its label above, a pencil at the trailing edge and an accent edge while editing, so a first-time user can tell it is editable. Forms say "Tap a box to change it" in one quiet line at the top.
-- Numbers never wrap: value and unit sit on one baseline.
+- Numbers never wrap: value and unit sit on one baseline. A standing stays on one line too. When two parts don't fit side by side, they stack (the standing under its title, fat under carbs), and cells in the same row stack together so their figures stay level.
+- Side margins come from `screenMargin()`: 20 pt, or none beside a vertical system bar (iPhone Duo), which already leaves that room.
+- Every tap area is at least 44x44 pt, even where the drawing is smaller.

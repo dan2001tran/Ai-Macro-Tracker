@@ -19,7 +19,7 @@ struct DayDetailView: View {
                         onEdit: { editing = .edit($0) },
                         onDelete: { entry in Task { await delete(entry) } }
                     )
-                    .padding(.horizontal, 20)
+                    .screenMargin()
                     .padding(.bottom, 20)
                 }
                 .refreshable { await load() }

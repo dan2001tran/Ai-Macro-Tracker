@@ -18,7 +18,7 @@ struct QuantityStepper: View {
                 .fontWeight(.medium)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 10) {
-                Button("Fewer \(label.lowercased())", systemImage: "minus") { value = (value ?? 0) - step }
+                GlassIconButton("Fewer \(label.lowercased())", systemImage: "minus") { value = (value ?? 0) - step }
                     .disabled((value ?? 0) <= step)
                 InputBox(focused: focused, inset: 8, pencil: false, onTap: { focused = true }) {
                     NumberField(value: $value, prompt: "1")
@@ -31,12 +31,8 @@ struct QuantityStepper: View {
                 // buttons leave instead of a scaled width that would push them off screen.
                 .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : boxWidth)
                 .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil)
-                Button("More \(label.lowercased())", systemImage: "plus") { value = (value ?? 0) + step }
+                GlassIconButton("More \(label.lowercased())", systemImage: "plus") { value = (value ?? 0) + step }
             }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .controlSize(.large)
         }
         .padding(.horizontal, 4)
     }

@@ -23,13 +23,17 @@ struct GlassSegments<Option: Hashable & Identifiable>: View {
                         .foregroundStyle(isOn ? Color.white : Theme.accent)
                         .frame(maxWidth: .infinity, minHeight: height)
                         .background { if isOn { Capsule().gem() } }
-                        .contentShape(.capsule)
+                        // In a row, the glass above and below takes taps too, for a 44 point target.
+                        .padding(.vertical, stacked ? 0 : 4)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
-        .padding(4)
+        .padding(.horizontal, 4)
+        .padding(.vertical, stacked ? 4 : 0)
         .liquidGlass(in: stacked ? AnyShape(.rect(cornerRadius: Theme.corner)) : AnyShape(.capsule), interactive: true)
         .animation(.snappy(duration: 0.2), value: selection)
     }

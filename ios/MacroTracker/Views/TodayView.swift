@@ -18,7 +18,7 @@ struct TodayView: View {
                                 Task { actionError = await model.perform { api in try await api.delete(entry.id) } }
                             }
                         )
-                        .padding(.horizontal, 20)
+                        .screenMargin()
                         .padding(.bottom, 20)
                     }
                     .refreshable { await model.load() }

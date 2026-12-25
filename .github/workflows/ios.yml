@@ -127,6 +127,7 @@ jobs:
             -scheme MacroTracker \
             -destination "id=$UDID" \
             -only-testing:MacroTrackerUITests/ScreenshotTests \
+            -only-testing:MacroTrackerUITests/LayoutTests \
             CODE_SIGNING_ALLOWED=NO
       - name: Upload iPhone Duo screenshots
         if: always() && steps.duo.outputs.udid != ''

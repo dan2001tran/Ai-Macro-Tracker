@@ -6,7 +6,8 @@ struct FoodsView: View {
     @State private var foods: [SavedFood] = []
     @State private var query = ""
     @State private var error: String?
-    @State private var loaded = false
+    /// The search `foods` answers, which lags `query` while a reply is on its way. Nil before the first.
+    @State private var answered: String?
     @State private var editing: EntryEditorView.Mode?
     @State private var actionError: String?
 
@@ -21,18 +22,18 @@ struct FoodsView: View {
                     } actions: {
                         Button("Try Again") { Task { await load() } }
                     }
-                } else if !loaded {
+                } else if answered == nil {
                     ProgressView()
                 } else if foods.isEmpty {
                     ContentUnavailableView(
-                        query.isEmpty ? "No saved foods yet" : "No matches",
+                        answered == "" ? "No saved foods yet" : "No matches",
                         systemImage: "list.bullet.rectangle",
-                        description: Text(query.isEmpty ? "Anything you log shows up here so you can log it again with one tap." : "Try a shorter search.")
+                        description: Text(answered == "" ? "Anything you log shows up here so you can log it again with one tap." : "Try a shorter search.")
                     )
                 } else {
                     ScrollView {
                         VStack(spacing: 10) {
-                            CaptionRow(query.isEmpty ? "Most logged" : "Matches", loose: true) {
+                            CaptionRow(answered == "" ? "Most logged" : "Matches", loose: true) {
                                 Text(foods.count == 1 ? "1 food" : "\(foods.count) foods")
                             }
                             FormSection {
@@ -67,14 +68,17 @@ struct FoodsView: View {
 
     private func load() async {
         guard let api = model.api else { return }
+        let query = query
         do {
-            foods = try await api.foods(query: query)
+            let found = try await api.foods(query: query)
+            guard query == self.query else { return }
+            foods = found
+            answered = query
             error = nil
         } catch {
-            if Task.isCancelled { return }
+            if Task.isCancelled || query != self.query { return }
             self.error = error.localizedDescription
         }
-        loaded = true
     }
 
     private func log(_ food: SavedFood) async {

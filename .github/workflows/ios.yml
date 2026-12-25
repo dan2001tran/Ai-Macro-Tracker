@@ -87,11 +87,18 @@ jobs:
               memory_pressure -Q || true
               # The app was alive and the test runner never connected, so look on the Mac side too:
               # other Xcode builds or test runs competing for testmanagerd, and its own log.
+              # The job log is public: print no command lines or paths of Dan's other work, only each
+              # process's pid, parent, name and whether it targets this job's simulator.
               echo "::group::Other Xcode and test processes on this Mac"
-              pgrep -fl 'xcodebuild|XCTRunner|testmanagerd|Xcode.app/Contents/MacOS/Xcode' | grep -v " $$ " || true
+              for pid in $(pgrep -x xcodebuild; pgrep -x testmanagerd; pgrep -x Xcode); do
+                on_ci=no
+                ps -o args= -p "$pid" 2>/dev/null | grep -q "$UDID" && on_ci=yes
+                echo "pid $pid parent $(ps -o ppid= -p "$pid" | tr -d ' ') $(ps -o comm= -p "$pid" | xargs basename) on CI iPhone: $on_ci"
+              done
               echo "::endgroup::"
-              echo "::group::testmanagerd log (last 10 minutes)"
-              log show --last 10m --style compact --predicate 'process == "testmanagerd"' 2>/dev/null | tail -80 || true
+              echo "::group::testmanagerd log for this app (last 10 minutes)"
+              log show --last 10m --style compact --predicate 'process == "testmanagerd"' 2>/dev/null \
+                | grep -i -e macrotracker -e "$UDID" | tail -60 || true
               echo "::endgroup::"
             fi
             xcrun simctl shutdown "$UDID" || true
@@ -157,11 +164,18 @@ jobs:
               memory_pressure -Q || true
               # The app was alive and the test runner never connected, so look on the Mac side too:
               # other Xcode builds or test runs competing for testmanagerd, and its own log.
+              # The job log is public: print no command lines or paths of Dan's other work, only each
+              # process's pid, parent, name and whether it targets this job's simulator.
               echo "::group::Other Xcode and test processes on this Mac"
-              pgrep -fl 'xcodebuild|XCTRunner|testmanagerd|Xcode.app/Contents/MacOS/Xcode' | grep -v " $$ " || true
+              for pid in $(pgrep -x xcodebuild; pgrep -x testmanagerd; pgrep -x Xcode); do
+                on_ci=no
+                ps -o args= -p "$pid" 2>/dev/null | grep -q "$UDID" && on_ci=yes
+                echo "pid $pid parent $(ps -o ppid= -p "$pid" | tr -d ' ') $(ps -o comm= -p "$pid" | xargs basename) on CI iPhone: $on_ci"
+              done
               echo "::endgroup::"
-              echo "::group::testmanagerd log (last 10 minutes)"
-              log show --last 10m --style compact --predicate 'process == "testmanagerd"' 2>/dev/null | tail -80 || true
+              echo "::group::testmanagerd log for this app (last 10 minutes)"
+              log show --last 10m --style compact --predicate 'process == "testmanagerd"' 2>/dev/null \
+                | grep -i -e macrotracker -e "$UDID" | tail -60 || true
               echo "::endgroup::"
             fi
             xcrun simctl shutdown "$UDID" || true

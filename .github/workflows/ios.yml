@@ -85,6 +85,14 @@ jobs:
                 --predicate 'process == "runningboardd" AND eventMessage CONTAINS[c] "macrotracker"' | tail -100 || true
               echo "::endgroup::"
               memory_pressure -Q || true
+              # The app was alive and the test runner never connected, so look on the Mac side too:
+              # other Xcode builds or test runs competing for testmanagerd, and its own log.
+              echo "::group::Other Xcode and test processes on this Mac"
+              pgrep -fl 'xcodebuild|XCTRunner|testmanagerd|Xcode.app/Contents/MacOS/Xcode' | grep -v " $$ " || true
+              echo "::endgroup::"
+              echo "::group::testmanagerd log (last 10 minutes)"
+              log show --last 10m --style compact --predicate 'process == "testmanagerd"' 2>/dev/null | tail -80 || true
+              echo "::endgroup::"
             fi
             xcrun simctl shutdown "$UDID" || true
           }
@@ -147,6 +155,14 @@ jobs:
                 --predicate 'process == "runningboardd" AND eventMessage CONTAINS[c] "macrotracker"' | tail -100 || true
               echo "::endgroup::"
               memory_pressure -Q || true
+              # The app was alive and the test runner never connected, so look on the Mac side too:
+              # other Xcode builds or test runs competing for testmanagerd, and its own log.
+              echo "::group::Other Xcode and test processes on this Mac"
+              pgrep -fl 'xcodebuild|XCTRunner|testmanagerd|Xcode.app/Contents/MacOS/Xcode' | grep -v " $$ " || true
+              echo "::endgroup::"
+              echo "::group::testmanagerd log (last 10 minutes)"
+              log show --last 10m --style compact --predicate 'process == "testmanagerd"' 2>/dev/null | tail -80 || true
+              echo "::endgroup::"
             fi
             xcrun simctl shutdown "$UDID" || true
           }

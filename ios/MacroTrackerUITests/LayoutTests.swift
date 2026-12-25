@@ -2,8 +2,8 @@ import XCTest
 
 /// Measures what screenshots can't prove: tap areas, level figures and a reachable Save button.
 /// Needs the same local server as ScreenshotTests, and runs on an ordinary iPhone and a closed iPhone Duo.
-/// CI can't unfold a Duo, so run testDayPanes by hand in each open pose, with
-/// TEST_RUNNER_LAYOUT_FOLDED=1 set for xcodebuild when partly folded.
+/// CI can't unfold a Duo, so run testDayPanes by hand in each open pose. When partly
+/// folded, set TEST_RUNNER_LAYOUT_FOLDED=1 for xcodebuild and run testFoldAtLargeText too.
 @MainActor
 final class LayoutTests: XCTestCase {
     private var app: XCUIApplication!
@@ -87,8 +87,7 @@ final class LayoutTests: XCTestCase {
         let calories = panel("Calories"), protein = panel("Protein"), logged = app.staticTexts["Logged"].firstMatch
         let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "P "))
         if folded {
-            let fold = screen.width > screen.height ? CGRect(x: screen.midX - 20, y: 0, width: 40, height: screen.height)
-                                                    : CGRect(x: 0, y: screen.midY - 20, width: screen.width, height: 40)
+            let fold = foldBand
             for item in app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex {
                 XCTAssertFalse(item.frame.intersects(fold), "\(item.label) rests in the fold: \(item.frame)")
             }
@@ -116,12 +115,38 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual([calories.frame, protein.frame], before, "Scrolling the log moved the summary")
     }
 
+    /// At the largest sizes too, each pane ends at the fold, so nothing rests in it at any scroll position.
+    func testFoldAtLargeText() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["LAYOUT_FOLDED"] != nil, "Needs a partly folded iPhone Duo")
+        for size in ["AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"] {
+            try launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+            // Pane edges are rounded to the pixel.
+            let fold = foldBand.insetBy(dx: 0.5, dy: 0.5)
+            let panes = app.scrollViews.allElementsBoundByIndex.map(\.frame)
+            XCTAssertEqual(panes.count, 2, "Expected two panes at \(size)")
+            for pane in panes { XCTAssertFalse(pane.intersects(fold), "A pane crosses the fold at \(size): \(pane)") }
+            let calories = panel("Calories").frame, logged = app.staticTexts["Logged"].firstMatch.frame
+            XCTAssertTrue(panes.contains { $0.contains(calories) }, "Calories cut off at \(size): \(calories)")
+            XCTAssertTrue(panes.contains { $0.contains(logged) }, "The log is cut off at \(size): \(logged)")
+            let last = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "P ")).allElementsBoundByIndex.last!
+            for _ in 0..<12 where !last.isHittable { app.scrollViews.element(boundBy: 1).swipeUp() }
+            XCTAssertTrue(last.isHittable, "The last entry is out of reach at \(size)")
+        }
+    }
+
     /// The log is always there, however little room large text leaves for it.
     func testLogAtLargeText() throws {
         for size in ["XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"] {
             try launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
             XCTAssertTrue(app.staticTexts["Logged"].firstMatch.exists, "The log is missing at \(size)")
         }
+    }
+
+    /// The centre 40 points of an open Duo, which the fold takes up.
+    private var foldBand: CGRect {
+        let screen = app.windows.firstMatch.frame
+        return screen.width > screen.height ? CGRect(x: screen.midX - 20, y: 0, width: 40, height: screen.height)
+                                            : CGRect(x: 0, y: screen.midY - 20, width: screen.width, height: 40)
     }
 
     private func checkTapArea(_ name: String) {

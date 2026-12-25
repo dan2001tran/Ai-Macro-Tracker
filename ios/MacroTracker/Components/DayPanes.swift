@@ -13,9 +13,14 @@ struct DayPanes<Summary: View, Log: View>: View {
         if #available(iOS 27.1, *), width == .regular {
             GeometryReader { geo in
                 // From this size up, the title leaves an upright Duo's content area wider than tall, and
-                // the arrangement then drops the log instead of stacking it.
+                // the arrangement then drops the log instead of stacking it. Folded, divide it at the fold by hand.
                 if geo.isWide || dynamicTypeSize < .accessibility3 {
                     panes(in: geo)
+                } else if let fold = geo.activeFold {
+                    VStack(spacing: fold.height) {
+                        Pane(outerEdge: .leading, clips: true) { summary }.frame(height: fold.minY)
+                        Pane(outerEdge: .trailing, clips: true) { log }
+                    }
                 } else {
                     column
                 }
@@ -80,18 +85,37 @@ private struct Pane<Content: View>: View {
 
 extension View {
     /// Keeps a loading or error message off the fold of a partly folded iPhone Duo, in the half before it.
+    /// Changes nothing on any other display.
     @ViewBuilder func clearOfFold() -> some View {
         if #available(iOS 27.1, *) {
-            GeometryReader { geo in
-                let fold = geo.activeFold
-                let upright = fold.map { $0.width > $0.height } ?? false
-                frame(maxWidth: upright ? .infinity : fold?.minX ?? .infinity,
-                      maxHeight: upright ? fold?.minY : .infinity)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
+            modifier(ClearOfFold())
         } else {
             self
         }
+    }
+}
+
+@available(iOS 27.1, *)
+private struct ClearOfFold: ViewModifier {
+    @State private var folded = false
+
+    func body(content: Content) -> some View {
+        Group {
+            // Only when folded, because a GeometryReader fills the screen and the background behind it grows too.
+            if folded {
+                GeometryReader { geo in
+                    let fold = geo.activeFold
+                    let upright = fold.map { $0.width > $0.height } ?? false
+                    content
+                        .frame(maxWidth: upright ? .infinity : fold?.minX ?? .infinity,
+                               maxHeight: upright ? fold?.minY : .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            } else {
+                content
+            }
+        }
+        .onHingeChange { _, new in folded = new.hinge?.status == .partiallyOpen }
     }
 }
 

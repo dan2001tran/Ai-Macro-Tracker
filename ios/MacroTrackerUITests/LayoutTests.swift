@@ -2,6 +2,7 @@ import XCTest
 
 /// Measures what screenshots can't prove: tap areas, level figures and a reachable Save button.
 /// Needs the same local server as ScreenshotTests, and runs on an ordinary iPhone and a closed iPhone Duo.
+/// CI can't unfold a Duo, so run testDayPanes by hand in each open pose, with LAYOUT_FOLDED=1 when partly folded.
 @MainActor
 final class LayoutTests: XCTestCase {
     private var app: XCUIApplication!
@@ -74,6 +75,37 @@ final class LayoutTests: XCTestCase {
         }
         app.buttons["Cancel"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Cancel did not close the sheet")
+    }
+
+    /// The summary stays still beside the log when the display is wider than tall, and sits above it otherwise.
+    func testDayPanes() throws {
+        try launch()
+        let folded = ProcessInfo.processInfo.environment["LAYOUT_FOLDED"] != nil
+        let screen = app.frame
+        let calories = panel("Calories"), protein = panel("Protein"), logged = app.staticTexts["Logged"].firstMatch
+        let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "P "))
+        if folded {
+            let fold = screen.width > screen.height ? CGRect(x: screen.midX - 20, y: 0, width: 40, height: screen.height)
+                                                    : CGRect(x: 0, y: screen.midY - 20, width: screen.width, height: 40)
+            for item in app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex {
+                XCTAssertFalse(item.frame.intersects(fold), "\(item.label) rests in the fold: \(item.frame)")
+            }
+        }
+        guard screen.width > screen.height else {
+            XCTAssertLessThan(protein.frame.maxY, logged.frame.minY, "The log is not below the summary")
+            // Carbs and fat, then the gap between the cards.
+            if !folded { XCTAssertLessThan(logged.frame.minY - protein.frame.maxY, 80, "Gap below the summary") }
+            return
+        }
+        XCTAssertLessThan(protein.frame.maxX, logged.frame.minX, "The log is not beside the summary")
+        XCTAssertGreaterThanOrEqual(rows.count, 5)
+        for row in rows.allElementsBoundByIndex { XCTAssertTrue(screen.contains(row.frame), "\(row.label) needs scrolling") }
+        let before = [calories.frame, protein.frame], top = logged.frame.minY
+        let start = rows.element(boundBy: 2).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        // Held at the end, because a log that fits springs back when let go.
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)))
+        print("PANES summary \(before), log top \(top) then \(logged.frame.minY)")
+        XCTAssertEqual([calories.frame, protein.frame], before, "Scrolling the log moved the summary")
     }
 
     private func checkTapArea(_ name: String) {

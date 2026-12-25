@@ -69,8 +69,15 @@ jobs:
           TEST_RUNNER_SCREENSHOT_SERVER_URL: ${{ env.SERVER_URL }}
           TEST_RUNNER_SCREENSHOT_TOKEN: ci
         run: |
+          # The MacBook keeps simulators running between jobs, and a launch on a half-booted or
+          # long-running one fails ("Failed to get background assertion", "does not have a process
+          # ID", runner killed before connecting). Start each job from a fresh boot, wait until it
+          # has finished booting, and shut down at the end.
+          xcrun simctl shutdown "$UDID" 2>/dev/null || true
+          trap 'xcrun simctl shutdown "$UDID" || true' EXIT
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
           for appearance in light dark; do
-            xcrun simctl boot "$UDID" 2>/dev/null || true
             # Fixed status bar so identical screenshots produce identical PNGs and the commit step can no-op.
             xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
             xcrun simctl ui "$UDID" appearance $appearance

@@ -2,14 +2,22 @@ import SwiftUI
 
 /// Places a day's summary and its log, or Foods' list and the day's summary: two panes on an open iPhone Duo,
 /// one scrolling column everywhere else. Keep sheets, alerts and data outside it, because closing the Duo rebuilds what is inside.
+/// The log's place survives that through `LogScroll`; `day` says whose log it is, so another day's place is dropped.
 /// To use it inside another pane, give it a compact `horizontalSizeClass` and it stays one column.
 struct DayPanes<Primary: View, Secondary: View>: View {
+    var day: String?
     @ViewBuilder var primary: Primary
     @ViewBuilder var secondary: Secondary
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var place: LogPlace?
 
     var body: some View {
+        layout.onChange(of: day) { place = nil }
+    }
+
+    @ViewBuilder
+    private var layout: some View {
         if #available(iOS 27.1, *), width == .regular {
             GeometryReader { geo in
                 // From this size up, the title leaves an upright Duo's content area wider than tall, and
@@ -18,9 +26,9 @@ struct DayPanes<Primary: View, Secondary: View>: View {
                     panes(in: geo)
                 } else if let fold = geo.activeFold {
                     VStack(spacing: fold.height) {
-                        Pane(outerEdge: .leading, clips: true) { primary }.frame(height: fold.minY)
+                        Pane(place: $place, outerEdge: .leading, clips: true) { primary }.frame(height: fold.minY)
                             .environment(\.hidesCutLines, true)
-                        Pane(outerEdge: .trailing, clips: true) { secondary }
+                        Pane(place: $place, outerEdge: .trailing, clips: true) { secondary }
                     }
                 } else {
                     column
@@ -32,7 +40,7 @@ struct DayPanes<Primary: View, Secondary: View>: View {
     }
 
     private var column: some View {
-        ScrollView {
+        LogScroll(place: $place) {
             VStack(spacing: 12) {
                 primary
                 secondary
@@ -50,11 +58,11 @@ struct DayPanes<Primary: View, Secondary: View>: View {
         let folded = geo.activeFold != nil
         let hugs = !folded && !geo.isWide
         return ArrangementView {
-            Pane(outerEdge: .leading, clips: folded || dynamicTypeSize.isAccessibilitySize) { primary }
+            Pane(place: $place, outerEdge: .leading, clips: folded || dynamicTypeSize.isAccessibilitySize) { primary }
                 .splitArrangementFixedLayoutSize(horizontal: false, vertical: hugs)
                 .splitArrangementLayoutSize(maxHeight: hugs ? geo.size.height / 2 : nil)
         } secondary: {
-            Pane(outerEdge: .trailing, clips: true) { secondary }
+            Pane(place: $place, outerEdge: .trailing, clips: true) { secondary }
         }
         .arrangementViewStyle(.split)
         // Side by side, a title that left with the scrolling log would pull the summary up with it.
@@ -65,6 +73,7 @@ struct DayPanes<Primary: View, Secondary: View>: View {
 /// One side of the split, scrolling on its own.
 @available(iOS 27.1, *)
 private struct Pane<Content: View>: View {
+    @Binding var place: LogPlace?
     /// The side away from the other pane when they sit side by side.
     var outerEdge: Edge.Set
     /// Whether content must stop at the pane's edge when one pane is above the other.
@@ -74,7 +83,7 @@ private struct Pane<Content: View>: View {
 
     var body: some View {
         let sideBySide = axis == .horizontal
-        ScrollView {
+        LogScroll(place: $place) {
             VStack(spacing: 12) { content }
                 .screenMargin(sideBySide ? outerEdge : .horizontal)
                 // Narrower beside the other pane, so names keep their room.

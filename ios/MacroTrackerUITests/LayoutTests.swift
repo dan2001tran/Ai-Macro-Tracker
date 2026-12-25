@@ -4,6 +4,8 @@ import XCTest
 /// Needs the same local server as ScreenshotTests, and runs on an ordinary iPhone and a closed iPhone Duo.
 /// CI can't unfold a Duo, so run testDayPanes and the tests with "Beside" or "Forms" in their names by hand in
 /// each open pose. When partly folded, set TEST_RUNNER_LAYOUT_FOLDED=1 for xcodebuild and run testFoldAtLargeText too.
+/// testLogKeepsItsPlaceWhenClosed changes pose itself, so it needs a script on the Mac: set TEST_RUNNER_REQ_DIR to a
+/// folder where that script answers each `<name>.req` ("pose open-side") with an empty `<name>.ok` once the Duo is there.
 @MainActor
 final class LayoutTests: XCTestCase {
     private var app: XCUIApplication!
@@ -156,6 +158,45 @@ final class LayoutTests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)))
         XCTAssertLessThan(logged.frame.minY, top, "The log did not scroll")
         XCTAssertEqual([calories.frame, protein.frame], before, "Scrolling the log moved the summary")
+    }
+
+    /// Closing or opening the Duo keeps the meal row at the top of the log in view, and going back puts it where it was.
+    func testLogKeepsItsPlaceWhenClosed() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["REQ_DIR"] != nil, "Needs a script that changes the iPhone Duo's pose")
+        try launch()
+        // Enough to scroll at the usual text size on the open display too.
+        try await addTemporaryEntries(12)
+        let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "P "))
+        for size in ["L", "XXXL", "AccessibilityL"] {
+            for (start, other) in [("closed-portrait", "open-side"), ("open-side", "closed-portrait")] {
+                let when = "at \(size), starting \(start)"
+                try pose(start)
+                try launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+                let atRest = rows.firstMatch.frame.minY
+                app.scrollViews.allElementsBoundByIndex.last?.swipeUp()
+                sleep(1)
+                let scrolled = atRest - rows.firstMatch.frame.minY
+                guard scrolled >= 100 else { XCTFail("The log only scrolled \(scrolled) pt \(when)"); continue }
+                let top = rows.allElementsBoundByIndex.first { $0.frame.minY >= visibleLog(at: $0.frame).minY && $0.isHittable }
+                guard let top else { XCTFail("No meal row in view \(when)"); continue }
+                let label = top.label, before = top.frame
+                // By name, because the rows are rebuilt and may be numbered differently.
+                let row = rows.matching(NSPredicate(format: "label == %@", label)).firstMatch
+
+                try pose(other)
+                // Only in view, not at the same height: the layouts differ, and the end of the log can stop it sooner.
+                let moved = row.frame, visible = visibleLog(at: moved)
+                XCTAssertTrue(row.isHittable && moved.minY >= visible.minY - 8 && moved.maxY <= visible.maxY + 8,
+                              "\(label) left the view in \(other) \(when): \(before) before, \(moved) after, log \(visible)")
+
+                try pose(start)
+                let after = row.frame
+                XCTAssertTrue(row.isHittable, "\(label) is out of view back in \(start) \(when): \(before) before, \(after) after")
+                XCTAssertEqual(after.minY, before.minY, accuracy: 20, "\(label) moved \(when)")
+                print("LOG PLACE \(when): \(label) at \(before.minY), \(other) \(moved.minY), back \(after.minY)")
+            }
+        }
+        try pose("open-side")
     }
 
     /// At the largest sizes too, each pane ends at the fold, so nothing rests in it at any scroll position,
@@ -357,6 +398,39 @@ final class LayoutTests: XCTestCase {
     private var isWide: Bool {
         let screen = app.windows.firstMatch.frame
         return screen.width > screen.height
+    }
+
+    /// Has the script on the Mac put the Duo in a pose, and waits for the app to settle in it.
+    private func pose(_ name: String) throws {
+        let folder = URL(fileURLWithPath: try XCTUnwrap(ProcessInfo.processInfo.environment["REQ_DIR"]))
+        let request = folder.appending(path: UUID().uuidString)
+        // Renamed into place, so the script never reads half a request.
+        try "pose \(name)".write(to: request.appendingPathExtension("tmp"), atomically: true, encoding: .utf8)
+        try FileManager.default.moveItem(at: request.appendingPathExtension("tmp"), to: request.appendingPathExtension("req"))
+        let answer = request.appendingPathExtension("ok").path
+        let deadline = Date(timeIntervalSinceNow: 120)
+        while !FileManager.default.fileExists(atPath: answer) {
+            guard Date.now < deadline else { throw PoseTimeout(pose: name) }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        sleep(1)
+    }
+
+    private struct PoseTimeout: Error { var pose: String }
+
+    /// The part of the log's scroll view that no bar covers above or below `row`.
+    private func visibleLog(at row: CGRect) -> CGRect {
+        var log = app.scrollViews.allElementsBoundByIndex.last?.frame ?? .zero
+        // A bar down the side of an open Duo covers no rows.
+        func covers(_ bar: XCUIElement) -> Bool {
+            bar.exists && bar.frame.width > bar.frame.height && bar.frame.minX < row.maxX && bar.frame.maxX > row.minX
+        }
+        let title = app.navigationBars.firstMatch, tabs = app.tabBars.firstMatch
+        let top = covers(title) ? max(log.minY, title.frame.maxY) : log.minY
+        let bottom = covers(tabs) ? min(log.maxY, tabs.frame.minY) : log.maxY
+        log.origin.y = top
+        log.size.height = max(0, bottom - top)
+        return log
     }
 
     /// When partly folded, no text, button or field may rest in the fold.

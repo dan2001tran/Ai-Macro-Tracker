@@ -155,12 +155,14 @@ final class LayoutTests: XCTestCase {
         // Clear of the card's rounded corners.
         let strip = image.cropping(to: CGRect(x: 45 * scale, y: CGFloat(image.height) - 2 * scale - 1,
                                               width: CGFloat(image.width) - 90 * scale, height: 2 * scale))!
-        var grey = [UInt8](repeating: 0, count: strip.width * strip.height)
-        CGContext(data: &grey, width: strip.width, height: strip.height, bitsPerComponent: 8, bytesPerRow: strip.width,
-                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        var pixels = [UInt8](repeating: 0, count: strip.width * strip.height * 4)
+        CGContext(data: &pixels, width: strip.width, height: strip.height, bitsPerComponent: 8, bytesPerRow: strip.width * 4,
+                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
             .draw(strip, in: CGRect(x: 0, y: 0, width: strip.width, height: strip.height))
-        print("CUT LINE \(when): \(image.width)x\(image.height), grey \(grey.min()!) to \(grey.max()!)")
-        XCTAssertLessThan(Int(grey.max()!) - Int(grey.min()!), 60, "A line is cut at the fold, \(when)")
+        // Blue only: text is dark in it, while the indigo progress line, which may end right at the edge, is not.
+        let blue = stride(from: 2, to: pixels.count, by: 4).map { Int(pixels[$0]) }
+        print("CUT LINE \(when): \(image.width)x\(image.height), blue \(blue.min()!) to \(blue.max()!)")
+        XCTAssertLessThan(blue.max()! - blue.min()!, 60, "A line is cut at the fold, \(when)")
     }
 
     /// The log is always there, however little room large text leaves for it.

@@ -62,12 +62,15 @@ struct TotalsCard: View {
                 .font(.system(.largeTitle, design: .monospaced, weight: .medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .wholeLine()
             MacroSplit(totals)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .minimumScaleFactor(0.6)
+                .wholeLine()
             NavigationLink("Set daily targets") { TargetsView() }
                 .font(.subheadline)
+                .wholeLine()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)

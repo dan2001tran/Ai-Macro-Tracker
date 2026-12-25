@@ -84,6 +84,7 @@ struct SummaryPanel: View {
                 Spacer()
                 StandingPill(standing: standing)
             }
+            .wholeLine()
         }
 
         var titleText: some View { Text(title).font(.footnote).foregroundStyle(.secondary) }
@@ -103,8 +104,8 @@ struct SummaryPanel: View {
                 ViewThatFits(in: .horizontal) {
                     header.sharingWidth(with: peer)
                     VStack(alignment: .leading, spacing: 4) {
-                        header.titleText
-                        StandingPill(standing: header.standing)
+                        header.titleText.wholeLine()
+                        StandingPill(standing: header.standing).wholeLine()
                     }
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -119,12 +120,14 @@ struct SummaryPanel: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                 }
+                .wholeLine()
                 .padding(.top, 12)
                 Text(unit == "kcal" ? "\(eaten.kcalText) / \(target.kcalText)" : "\(eaten.macroText) / \(target.macroText)")
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                    .wholeLine()
                     .padding(.top, 8)
                 AccentLine(fraction: target > 0 ? eaten / target : 0)
                     .padding(.top, 12)
@@ -144,12 +147,13 @@ struct SummaryPanel: View {
         var body: some View {
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
             layout {
-                Text(title).foregroundStyle(.secondary).lineLimit(1)
+                Text(title).foregroundStyle(.secondary).lineLimit(1).wholeLine()
                 if !stacked { Spacer() }
                 Text("\(eaten.macroText) / \(target.macroText)")
                     .monospaced()
                     .lineLimit(1)
                     .minimumScaleFactor(stacked ? 0.6 : 1)
+                    .wholeLine()
             }
             .font(.footnote)
             .padding(.horizontal, 16)

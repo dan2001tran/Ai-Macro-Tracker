@@ -115,7 +115,8 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual([calories.frame, protein.frame], before, "Scrolling the log moved the summary")
     }
 
-    /// At the largest sizes too, each pane ends at the fold, so nothing rests in it at any scroll position.
+    /// At the largest sizes too, each pane ends at the fold, so nothing rests in it at any scroll position,
+    /// and no line of an upright summary is cut there.
     func testFoldAtLargeText() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["LAYOUT_FOLDED"] != nil, "Needs a partly folded iPhone Duo")
         for size in ["AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"] {
@@ -128,10 +129,38 @@ final class LayoutTests: XCTestCase {
             let calories = panel("Calories").frame, logged = app.staticTexts["Logged"].firstMatch.frame
             XCTAssertTrue(panes.contains { $0.contains(calories) }, "Calories cut off at \(size): \(calories)")
             XCTAssertTrue(panes.contains { $0.contains(logged) }, "The log is cut off at \(size): \(logged)")
+            if app.windows.firstMatch.frame.width < app.windows.firstMatch.frame.height {
+                let summary = app.scrollViews.element(boundBy: 0)
+                checkNoCutLine(summary, "at rest at \(size)")
+                // Far enough to collapse the title first, or the summary springs back.
+                for distance in [-120, -45, -45, -45, -45] {
+                    let start = summary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+                    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
+                                withVelocity: 150, thenHoldForDuration: 0.2)
+                    sleep(1)
+                    checkNoCutLine(summary, "scrolled at \(size)")
+                }
+                XCTAssertLessThan(panel("Calories").frame.minY, calories.minY, "The summary did not scroll at \(size)")
+            }
             let last = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "P ")).allElementsBoundByIndex.last!
             for _ in 0..<12 where !last.isHittable { app.scrollViews.element(boundBy: 1).swipeUp() }
             XCTAssertTrue(last.isHittable, "The last entry is out of reach at \(size)")
         }
+    }
+
+    /// Letters reaching a pane's last two points were cut in half. Only a screenshot shows it: frames ignore clipping.
+    private func checkNoCutLine(_ pane: XCUIElement, _ when: String) {
+        let image = pane.screenshot().image.cgImage!
+        let scale = CGFloat(image.width) / pane.frame.width
+        // Clear of the card's rounded corners.
+        let strip = image.cropping(to: CGRect(x: 45 * scale, y: CGFloat(image.height) - 2 * scale - 1,
+                                              width: CGFloat(image.width) - 90 * scale, height: 2 * scale))!
+        var grey = [UInt8](repeating: 0, count: strip.width * strip.height)
+        CGContext(data: &grey, width: strip.width, height: strip.height, bitsPerComponent: 8, bytesPerRow: strip.width,
+                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+            .draw(strip, in: CGRect(x: 0, y: 0, width: strip.width, height: strip.height))
+        print("CUT LINE \(when): \(image.width)x\(image.height), grey \(grey.min()!) to \(grey.max()!)")
+        XCTAssertLessThan(Int(grey.max()!) - Int(grey.min()!), 60, "A line is cut at the fold, \(when)")
     }
 
     /// The log is always there, however little room large text leaves for it.

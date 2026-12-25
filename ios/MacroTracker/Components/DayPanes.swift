@@ -19,6 +19,7 @@ struct DayPanes<Summary: View, Log: View>: View {
                 } else if let fold = geo.activeFold {
                     VStack(spacing: fold.height) {
                         Pane(outerEdge: .leading, clips: true) { summary }.frame(height: fold.minY)
+                            .environment(\.hidesCutLines, true)
                         Pane(outerEdge: .trailing, clips: true) { log }
                     }
                 } else {
@@ -80,6 +81,31 @@ private struct Pane<Content: View>: View {
         }
         // A pane's edge would otherwise cut the cards' shadows in a straight line.
         .scrollClipDisabled(sideBySide || !clips)
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether the pane is short enough to end in the middle of the summary, so `wholeLine()` applies.
+    @Entry var hidesCutLines = false
+}
+
+extension View {
+    /// For one line of the summary: above the fold of an iPhone Duo at the largest text sizes, it shows only
+    /// once all of it fits, so the pane's bottom edge never cuts through letters. Changes nothing elsewhere.
+    func wholeLine() -> some View { modifier(WholeLine()) }
+}
+
+private struct WholeLine: ViewModifier {
+    @Environment(\.hidesCutLines) private var hidesCutLines
+
+    func body(content: Content) -> some View {
+        if hidesCutLines {
+            content.scrollTransition(.animated.threshold(.visible(1)), axis: .vertical) { line, phase in
+                line.opacity(phase == .bottomTrailing ? 0 : 1)
+            }
+        } else {
+            content
+        }
     }
 }
 

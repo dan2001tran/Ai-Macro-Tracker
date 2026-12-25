@@ -14,13 +14,7 @@ struct FoodsView: View {
         NavigationStack {
             Group {
                 if let error {
-                    ContentUnavailableView {
-                        Label("Can't load foods", systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text(error)
-                    } actions: {
-                        Button("Try Again") { Task { await load() } }
-                    }
+                    LoadErrorView(title: "Can't load foods", message: error) { await load() }
                 } else if !loaded {
                     ProgressView()
                 } else if foods.isEmpty {

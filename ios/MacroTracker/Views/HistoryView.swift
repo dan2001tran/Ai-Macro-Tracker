@@ -162,7 +162,7 @@ struct HistoryView: View {
 
     private func legend(_ standing: Standing, _ text: String) -> some View {
         HStack(spacing: 5) {
-            Circle().fill(standing.tint).frame(width: 6, height: 6)
+            StandingDot(standing: standing, size: 6)
             Text(text)
         }
     }

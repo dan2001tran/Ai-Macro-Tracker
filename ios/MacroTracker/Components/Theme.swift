@@ -5,6 +5,8 @@ import SwiftUI
 enum Theme {
     static let accent = Color.indigo
     static let corner: CGFloat = 22
+    /// Figure boxes (`NumberTile`, `DerivedCalories`), a step under the cards.
+    static let tileCorner: CGFloat = 18
 }
 
 extension View {
@@ -18,6 +20,15 @@ extension View {
     /// A glass card in the standard corner radius.
     func glassCard() -> some View {
         liquidGlass(in: .rect(cornerRadius: Theme.corner))
+    }
+
+    /// The small tinted capsule behind a word or two, such as a standing or "From macros".
+    func tintedPill(_ tint: Color, horizontalPadding: CGFloat = 7, tintOpacity: Double = 0.14) -> some View {
+        font(.caption2.weight(.semibold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, 3)
+            .background(tint.opacity(tintOpacity), in: .capsule)
     }
 }
 
@@ -137,6 +148,18 @@ enum Standing: Equatable {
     }
 }
 
+/// A standing as a dot: in its pill, under a calendar day and in the calendar's key. Without a standing it
+/// is clear but keeps its room.
+struct StandingDot: View {
+    var standing: Standing?
+    /// The calendar key draws its dots a point larger than the pill and the calendar days do.
+    var size: CGFloat = 5
+
+    var body: some View {
+        Circle().fill(standing?.tint ?? .clear).frame(width: size, height: size)
+    }
+}
+
 /// A standing as a small tinted capsule, always on one line. Give it its own line where it doesn't fit.
 struct StandingPill: View {
     var standing: Standing
@@ -145,14 +168,10 @@ struct StandingPill: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Circle().frame(width: 5, height: 5)
+            StandingDot(standing: standing)
             Text(text ?? standing.label).lineLimit(1).minimumScaleFactor(0.6)
         }
-        .font(.caption2.weight(.semibold))
-        .foregroundStyle(standing.tint)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(standing.tint.opacity(0.14), in: Capsule())
+        .tintedPill(standing.tint)
         // Takes its room before the title beside it, so it only shrinks when a whole line is too short.
         .layoutPriority(1)
     }

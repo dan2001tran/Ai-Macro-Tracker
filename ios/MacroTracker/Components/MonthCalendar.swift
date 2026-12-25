@@ -47,7 +47,7 @@ struct MonthCalendar: View {
                     .background {
                         if isSelected { Circle().gem() } else { Circle().fill(fill) }
                     }
-                Circle().fill(mark?.tint ?? .clear).frame(width: 5, height: 5)
+                StandingDot(standing: mark)
             }
             .frame(maxWidth: .infinity, minHeight: cellHeight)
             .contentShape(Rectangle())

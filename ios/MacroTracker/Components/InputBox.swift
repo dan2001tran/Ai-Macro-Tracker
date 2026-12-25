@@ -29,11 +29,7 @@ struct InputBox<Field: View>: View {
             .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
             .contentShape(.rect(cornerRadius: corner))
             .liquidGlass(in: .rect(cornerRadius: corner), interactive: true)
-            .overlay {
-                RoundedRectangle(cornerRadius: corner)
-                    .strokeBorder(Theme.accent, lineWidth: 1.5)
-                    .opacity(focused ? 1 : 0)
-            }
+            .accentEdge(focused, corner: corner)
             .onTapGesture(perform: onTap)
         }
         .animation(.snappy(duration: 0.2), value: focused)

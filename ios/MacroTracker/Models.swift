@@ -140,6 +140,12 @@ struct DaysResponse: Codable, Equatable, Sendable {
     var days: [DaySummary]
     /// The earliest day anything was logged, in or out of range; nil when nothing has been logged.
     var first: String?
+
+    /// The day beside the list when there is room for both: the chosen one, else the latest logged. With
+    /// nothing logged it is today, which offers Add Food.
+    func dayToShow(chosen: String?, today: String) -> String {
+        chosen ?? days.first?.date ?? today
+    }
 }
 
 struct SavedFood: Codable, Identifiable, Equatable, Sendable {

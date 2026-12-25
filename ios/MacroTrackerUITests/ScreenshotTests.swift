@@ -40,10 +40,13 @@ final class ScreenshotTests: XCTestCase {
         app.buttons["Calendar"].firstMatch.tap()
         sleep(1)
         save(app, "6-history-calendar", in: dir)
-        app.buttons["day-row"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Logged"].waitForExistence(timeout: 10))
+        // An iPhone Duo open on its side shows the day beside the calendar, with no row to open or Back to tap.
+        let window = app.windows.firstMatch.frame, row = app.buttons["day-row"].firstMatch
+        let beside = window.width > window.height && !row.exists
+        if !beside { row.tap() }
+        XCTAssertTrue(app.staticTexts["Logged"].firstMatch.waitForExistence(timeout: 10))
         save(app, "7-history-day", in: dir)
-        app.buttons["BackButton"].firstMatch.tap()
+        if !beside { app.buttons["BackButton"].firstMatch.tap() }
 
         app.buttons["Foods"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Foods"].waitForExistence(timeout: 5))

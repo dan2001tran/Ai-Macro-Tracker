@@ -3,6 +3,7 @@ import UIKit
 
 struct SettingsView: View {
     @Environment(Settings.self) private var settings
+    @State private var twoColumns = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -15,7 +16,9 @@ struct SettingsView: View {
                 ConnectorSection(serverURL: settings.serverURL)
             }
             .scrollContentBackground(.hidden)
+            .sideColumn(twoColumns)
             .background(GlowBackground())
+            .tracksTwoColumns($twoColumns)
             .navigationTitle("Settings")
         }
     }
@@ -24,6 +27,7 @@ struct SettingsView: View {
 /// First run: nothing works until the app knows where the server is.
 struct SetupView: View {
     @Environment(Settings.self) private var settings
+    @State private var twoColumns = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -35,7 +39,9 @@ struct SetupView: View {
             ServerSection(serverURL: $settings.serverURL, token: $settings.token)
         }
         .scrollContentBackground(.hidden)
+        .sideColumn(twoColumns)
         .background(GlowBackground())
+        .tracksTwoColumns($twoColumns)
         .navigationTitle("Connect Server")
     }
 }
@@ -100,13 +106,18 @@ struct TargetsView: View {
     @State private var fat: Double?
     @State private var error: String?
     @State private var saving = false
+    @State private var twoColumns = false
 
     var body: some View {
         GlassForm {
-            FormHint("Tap protein, carbs or fat to change them. Calories follow.")
-            MacroInputs(protein: $protein, carbs: $carbs, fat: $fat)
-            if let error { FormError(message: error) }
+            Group {
+                FormHint("Tap protein, carbs or fat to change them. Calories follow.")
+                MacroInputs(protein: $protein, carbs: $carbs, fat: $fat)
+                if let error { FormError(message: error) }
+            }
+            .sideColumn(twoColumns)
         }
+        .tracksTwoColumns($twoColumns)
         .navigationTitle("Daily Targets")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -115,7 +126,8 @@ struct TargetsView: View {
             }
         }
         .onAppear {
-            guard let t = model.day?.targets else { return }
+            // It can appear again while a target is half typed, which must not be written over.
+            guard protein == nil, carbs == nil, fat == nil, let t = model.day?.targets else { return }
             protein = t.protein_g; carbs = t.carbs_g; fat = t.fat_g
         }
     }

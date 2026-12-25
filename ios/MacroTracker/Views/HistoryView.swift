@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Earlier days, as a list grouped by month or as a month calendar. The toggle at the top left switches
-/// between them and the choice is remembered. Tapping a day opens it.
+/// between them and the choice is remembered. Tapping a day opens it: beside the list on an iPhone Duo open on
+/// its side, on top of it with Back everywhere else.
 struct HistoryView: View {
     enum Mode: String, CaseIterable, IconToggleOption {
         case list, calendar
@@ -18,46 +19,102 @@ struct HistoryView: View {
     /// Where `history` starts, which lags `from` while older days load.
     @State private var loadedFrom = ""
     @State private var month = Date.now
-    @State private var selected: String?
+    /// The day picked in the list or calendar. It stays picked while the split changes shape.
+    @State private var chosen: String?
+    /// The day tapped in the calendar for the month showing, whose card is under it on a phone.
+    @State private var picked: String?
+    /// Which side shows when there is room for one: the list, or the chosen day over it.
+    @State private var column = NavigationSplitViewColumn.sidebar
+    @State private var columns = NavigationSplitViewVisibility.all
+    @State private var twoColumns = false
+    @State private var editing: EntryEditorView.Mode?
+    /// Counts the edits made here. Each one reloads both the list and the day.
+    @State private var revision = 0
+    @State private var loads = 0
+    @Environment(\.horizontalSizeClass) private var width
 
     private let calendar = Calendar.current
     private var today: String { DayKey.string(.now) }
 
+    /// The day in the pane. Nil until History has loaded, unless one was picked.
+    private var shownDay: String? { history?.dayToShow(chosen: chosen, today: today) ?? chosen }
+
     var body: some View {
-        NavigationStack {
-            Group {
-                if let history {
-                    ScrollView {
-                        VStack(spacing: 12) {
-                            if let error {
-                                FormSection {
-                                    LoadErrorView(title: "Can't refresh, so days may be missing", message: error) { await load() }
-                                }
-                            }
-                            switch mode {
-                            case .list: list(history)
-                            case .calendar: calendarMode(history)
-                            }
-                        }
-                        .screenMargin()
-                        .padding(.bottom, 20)
-                    }
-                    .refreshable { await load() }
-                } else if let error {
-                    LoadErrorView(title: "Can't load history", message: error) { await load() }
+        NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $column) {
+            browser
+                .toolbar(removing: .sidebarToggle)
+                // At 400, a calendar day is about 47 points wide. With no maximum, the system can still move
+                // the divide to the fold.
+                .navigationSplitViewColumnWidth(min: 380, ideal: 400)
+        } detail: {
+            NavigationStack {
+                if let shownDay {
+                    DayDetailView(date: shownDay, revision: revision, editing: $editing, onEdited: edited, onCovered: { open(shownDay) })
                 } else {
-                    ProgressView()
+                    GlowBackground()
                 }
             }
-            .background(GlowBackground())
-            .navigationTitle("History")
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { IconToggle(selection: $mode) }
-                    .sharedBackgroundVisibility(.hidden)
-            }
-            .navigationDestination(for: String.self) { DayDetailView(date: $0) }
-            .task { await load() }
+            // A new day starts afresh, so it never shows the last one's entries or a screen opened from it.
+            .id(shownDay)
         }
+        .navigationSplitViewStyle(.balanced)
+        // Upright, two columns would be too narrow, and the system would hide the list by default.
+        .environment(\.horizontalSizeClass, twoColumns ? width : .compact)
+        .tracksTwoColumns($twoColumns)
+        // There is no button to bring the list back, so a swipe can't be allowed to put it away.
+        .onChange(of: columns) { columns = .all }
+        .onChange(of: column) { if column == .sidebar { Task { await load() } } }
+        // Folding now has to show the day behind the sheet, even if it was only there by default.
+        .onChange(of: editing?.id) { if editing != nil, let shownDay { open(shownDay) } }
+        .sheet(item: $editing, onDismiss: edited) { mode in EntryEditorView(mode: mode) }
+        .task(id: revision) { await load() }
+    }
+
+    private var browser: some View {
+        Group {
+            if let history {
+                ScrollView {
+                    VStack(spacing: 12) {
+                        if let error {
+                            FormSection {
+                                LoadErrorView(title: "Can't refresh, so days may be missing", message: error) { await load() }
+                            }
+                        }
+                        switch mode {
+                        case .list: list(history)
+                        case .calendar: calendarMode(history)
+                        }
+                    }
+                    // Beside the day, the system bar is at the far side of the display, so it leaves no room here.
+                    .screenMargin(twoColumns ? .leading : .horizontal)
+                    .padding(.trailing, twoColumns ? 20 : 0)
+                    .padding(.bottom, 20)
+                }
+                .refreshable { await load() }
+            } else if let error {
+                LoadErrorView(title: "Can't load history", message: error) { await load() }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(GlowBackground())
+        .navigationTitle("History")
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) { IconToggle(selection: $mode) }
+                .sharedBackgroundVisibility(.hidden)
+        }
+    }
+
+    private func open(_ day: String) {
+        chosen = day
+        column = .detail
+    }
+
+    private func edited() {
+        // Picks a day that was only showing by default, or deleting its last entry would swap it for another.
+        // It must not open it: a slow delete can finish after going back to the list.
+        if twoColumns { chosen = shownDay }
+        revision += 1
     }
 
     // MARK: List
@@ -112,6 +169,11 @@ struct HistoryView: View {
         let marks = Dictionary(history.days.map { day in
             (day.date, history.targets.map(day.overallStanding) ?? .onTrack)
         }, uniquingKeysWith: { first, _ in first })
+        let selection = Binding { twoColumns ? shownDay : picked } set: { day in
+            picked = day
+            chosen = day
+            if twoColumns { column = .detail }
+        }
         VStack(spacing: 12) {
             HStack {
                 Text(month.formatted(.dateTime.month(.wide).year())).font(.headline)
@@ -126,7 +188,7 @@ struct HistoryView: View {
                 .padding(.trailing, -16)
             }
             .padding(.horizontal, 4)
-            MonthCalendar(month: month, marks: marks, loadedFrom: loadedFrom, selection: $selected, calendar: calendar)
+            MonthCalendar(month: month, marks: marks, loadedFrom: loadedFrom, selection: selection, calendar: calendar)
             if history.targets != nil {
                 HStack(spacing: 14) {
                     legend(.onTrack, "On track")
@@ -139,10 +201,13 @@ struct HistoryView: View {
         }
         .padding(16)
         .glassCard()
-        if let key = selected ?? defaultSelection(history), let day = history.days.first(where: { $0.date == key }) {
+        // Beside the day itself, its card would only repeat it.
+        if twoColumns {
+            EmptyView()
+        } else if let key = picked ?? defaultSelection(history), let day = history.days.first(where: { $0.date == key }) {
             dayCard(day, targets: history.targets)
-        } else if let key = selected {
-            NavigationLink(value: key) {
+        } else if let key = picked {
+            Button { open(key) } label: {
                 CaptionRow(DayKey.title(key)) { Text("Nothing logged") }
             }
             .buttonStyle(.plain)
@@ -150,12 +215,22 @@ struct HistoryView: View {
         }
     }
 
-    /// One day as its own raised glass card that opens the day.
+    /// One day as its own raised glass card that opens the day, marked while that day is beside it.
     private func dayCard(_ day: DaySummary, targets: Macros?) -> some View {
-        NavigationLink(value: day.date) { DaySummaryRow(day: day, targets: targets) }
+        let isShown = twoColumns && day.date == shownDay
+        return Button {
+            open(day.date)
+            // The calendar would otherwise open on another month than the day beside it.
+            if twoColumns, let date = DayKey.date(day.date) {
+                picked = day.date
+                month = date
+            }
+        } label: { DaySummaryRow(day: day, targets: targets) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("day-row")
+            .accessibilityAddTraits(isShown ? .isSelected : [])
             .glassCard()
+            .accentEdge(isShown)
     }
 
     private func monthArrow(_ title: String, _ systemImage: String, by months: Int) -> some View {
@@ -184,7 +259,7 @@ struct HistoryView: View {
     private func moveMonth(by months: Int) async {
         guard let next = calendar.date(byAdding: .month, value: months, to: month) else { return }
         month = next
-        selected = nil
+        picked = nil
         let start = calendar.dateInterval(of: .month, for: next)?.start ?? next
         if DayKey.string(start) < from {
             from = DayKey.string(start)
@@ -196,17 +271,18 @@ struct HistoryView: View {
 
     private func load() async {
         guard let api = model.api else { error = APIError.notConfigured.localizedDescription; return }
-        let from = from
+        loads += 1
+        let load = loads, from = from
         do {
             let loaded = try await api.days(from: from, to: today)
-            // A late reply for a shorter range would drop the months loaded since.
-            guard from == self.from else { return }
+            // A late reply could drop the months loaded since, or bring back totals from before an edit.
+            guard load == loads else { return }
             history = loaded
             loadedFrom = from
             error = nil
         } catch {
-            // Opening a day cancels this screen's load; it runs again on the way back.
-            if Task.isCancelled || from != self.from { return }
+            // Leaving this screen cancels its load; it runs again on the way back.
+            if Task.isCancelled || load != loads { return }
             self.error = error.localizedDescription
         }
     }

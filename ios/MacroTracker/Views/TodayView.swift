@@ -9,23 +9,20 @@ struct TodayView: View {
         NavigationStack {
             Group {
                 if let day = model.day {
-                    ScrollView {
-                        DayContent(
-                            day: day,
-                            onAdd: { editing = .add(date: day.date, prefill: nil) },
-                            onEdit: { editing = .edit($0) },
-                            onDelete: { entry in
-                                Task { actionError = await model.perform { api in try await api.delete(entry.id) } }
-                            }
-                        )
-                        .screenMargin()
-                        .padding(.bottom, 20)
-                    }
+                    DayContent(
+                        day: day,
+                        onAdd: { editing = .add(date: day.date, prefill: nil) },
+                        onEdit: { editing = .edit($0) },
+                        onDelete: { entry in
+                            Task { actionError = await model.perform { api in try await api.delete(entry.id) } }
+                        }
+                    )
                     .refreshable { await model.load() }
                 } else if let error = model.error {
                     LoadErrorView(title: "Can't load this day", message: error) { await model.load() }
+                        .clearOfFold()
                 } else {
-                    ProgressView()
+                    ProgressView().clearOfFold()
                 }
             }
             .background(GlowBackground())

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// One day's totals and the entries logged on it. Today shows it for the selected day and History
-/// opens it for an earlier one, so both screens stay identical. The caller owns scrolling and margins.
+/// opens it for an earlier one, so both screens stay identical. It scrolls by itself; the caller adds
+/// `refreshable` and owns the sheets and alerts.
 struct DayContent: View {
     var day: Day
     var onAdd: () -> Void
@@ -9,12 +10,13 @@ struct DayContent: View {
     var onDelete: (Entry) -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
+        DayPanes {
             if let targets = day.targets {
                 SummaryPanel(date: day.date, totals: day.totals, targets: targets)
             } else {
                 TotalsCard(totals: day.totals)
             }
+        } log: {
             if day.entries.isEmpty {
                 FormSection {
                     CaptionRow("Logged") { Text("\(day.totals.kcal.kcalText) kcal") }

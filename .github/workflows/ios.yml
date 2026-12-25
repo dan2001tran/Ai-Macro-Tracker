@@ -62,93 +62,37 @@ jobs:
           api POST /entries "{\"date\":\"$(past 2)\",\"name\":\"Pepperoni pizza\",\"serving\":\"1 slice\",\"quantity\":4,\"kcal\":300,\"protein_g\":13,\"carbs_g\":34,\"fat_g\":12}"
           api POST /entries "{\"date\":\"$(past 2)\",\"name\":\"Protein shake\",\"serving\":\"1 bottle\",\"kcal\":160,\"protein_g\":30,\"carbs_g\":5,\"fat_g\":3}"
           api POST /entries "{\"date\":\"$(past 4)\",\"name\":\"Pad thai\",\"serving\":\"1 plate\",\"kcal\":1400,\"protein_g\":48,\"carbs_g\":180,\"fat_g\":52}"
-      - name: Build, test, and capture screenshots
-        # TEST_RUNNER_* must be in xcodebuild's environment (not arguments) to reach the test runner.
+      # TEMPORARY, this branch only: finds what kills the app after a cancelled run (issue 56).
+      # The log is public, so it prints only xcodebuild processes and lines about our own app.
+      - name: Diagnose
         env:
           UDID: ${{ steps.sim.outputs.udid }}
           TEST_RUNNER_SCREENSHOT_SERVER_URL: ${{ env.SERVER_URL }}
           TEST_RUNNER_SCREENSHOT_TOKEN: ci
         run: |
-          # The MacBook keeps simulators running between jobs, and a launch on a half-booted or
-          # long-running one fails ("Failed to get background assertion", "does not have a process
-          # ID", runner killed before connecting). Start each job from a fresh boot, wait until it
-          # has finished booting, and shut down at the end.
+          snap() {
+            echo "[$(date -u +%T)] load $(sysctl -n vm.loadavg) free $(memory_pressure -Q | awk -F': ' '/free percentage/ {print $2}')"
+            ps -A -o pid=,ppid=,etime=,stat=,ucomm= | awk '$5 ~ /^(xcodebuild|testmanagerd|simctl|Simulator)$/ {print "   ", $0}'
+          }
+          echo "Before"; snap
           xcrun simctl shutdown "$UDID" 2>/dev/null || true
           trap 'xcrun simctl shutdown "$UDID" || true' EXIT
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
-          for appearance in light dark; do
-            # Fixed status bar so identical screenshots produce identical PNGs and the commit step can no-op.
-            xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-            xcrun simctl ui "$UDID" appearance $appearance
-            TEST_RUNNER_SCREENSHOT_DIR="$GITHUB_WORKSPACE/docs/screenshots/$appearance" xcodebuild test -quiet \
-              -resultBundlePath "$RUNNER_TEMP/$appearance.xcresult" \
-              -project MacroTracker.xcodeproj \
-              -scheme MacroTracker \
-              -destination "id=$UDID" \
-              CODE_SIGNING_ALLOWED=NO
-          done
-          ls -R "$GITHUB_WORKSPACE/docs/screenshots"
-      # Keep the screenshots on every run, so a pull request's look can be checked before it merges.
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: docs/screenshots
-      # Commit the screenshots so they show in the README. This push can't start another run:
-      # pushes made with GITHUB_TOKEN never trigger workflows, and docs/ is outside every path
-      # filter. No [skip ci] in the message: a squash merge copies it into main's commit, and
-      # then GitHub skips every workflow on that push (TestFlight and the deploy included).
-      - name: Commit screenshots
-        working-directory: .
-        env:
-          # This workflow's push paths: a newer commit touching them starts a newer run.
-          TRIGGER_PATHS: ios server .github/workflows/ios.yml .github/scripts/push-ci-output.sh .github/scripts/ci-simulator.sh .github/scripts/ci-server.sh .github/actions/mac-tools
-        run: .github/scripts/push-ci-output.sh "Update app screenshots" docs/screenshots
-      # Its own artifact, not docs/screenshots: the README shows an ordinary iPhone. After the commit,
-      # so a Duo failure can't hold back the README's images. A Mac without the Duo skips it.
-      - name: Pick an iPhone Duo simulator
-        id: duo
-        run: |
-          UDID=$(../.github/scripts/ci-simulator.sh duo) || echo "Skipping the iPhone Duo run: no simulator for it on this Mac."
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-      - name: Capture screenshots on the closed iPhone Duo
-        if: steps.duo.outputs.udid != ''
-        env:
-          UDID: ${{ steps.duo.outputs.udid }}
-          TEST_RUNNER_SCREENSHOT_SERVER_URL: ${{ env.SERVER_URL }}
-          TEST_RUNNER_SCREENSHOT_TOKEN: ci
-          TEST_RUNNER_SCREENSHOT_DIR: ${{ runner.temp }}/screenshots-duo
-        run: |
-          # A Duo simulator always boots closed, so restart it in case it was left unfolded.
-          xcrun simctl shutdown "$UDID" 2>/dev/null || true
-          trap 'xcrun simctl shutdown "$UDID" || true' EXIT
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-          xcrun simctl ui "$UDID" appearance light
-          xcodebuild test -quiet \
-            -resultBundlePath "$RUNNER_TEMP/duo.xcresult" \
-            -project MacroTracker.xcodeproj \
-            -scheme MacroTracker \
-            -destination "id=$UDID" \
-            -only-testing:MacroTrackerUITests/ScreenshotTests \
-            -only-testing:MacroTrackerUITests/LayoutTests \
-            CODE_SIGNING_ALLOWED=NO
-      - name: Upload iPhone Duo screenshots
-        if: always() && steps.duo.outputs.udid != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots-duo
-          path: ${{ runner.temp }}/screenshots-duo
-      # -quiet hides why a test failed, so print the failures from the result bundle.
-      - name: Show test failures
-        if: failure()
-        run: |
-          for r in "$RUNNER_TEMP"/*.xcresult; do
-            xcrun xcresulttool get test-results summary --path "$r" --compact || true
-          done
+          (while true; do snap; sleep 4; done) & SNAP=$!
+          rc=0
+          TEST_RUNNER_SCREENSHOT_DIR="$RUNNER_TEMP/shots" xcodebuild test -quiet \
+            -resultBundlePath "$RUNNER_TEMP/diag.xcresult" -project MacroTracker.xcodeproj \
+            -scheme MacroTracker -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO || rc=$?
+          kill $SNAP || true
+          echo "xcodebuild exit $rc"
+          if [ $rc -ne 0 ]; then
+            echo "Simulator log"
+            xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'eventMessage CONTAINS[c] "macrotracker" AND (eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "kill" OR eventMessage CONTAINS[c] "signal" OR eventMessage CONTAINS[c] "exited")' | cut -c1-420 | tail -80 || true
+            echo "Host log"
+            log show --last 3m --style compact --predicate 'eventMessage CONTAINS[c] "macrotracker" AND (eventMessage CONTAINS[c] "kill" OR eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "jetsam" OR eventMessage CONTAINS[c] "exited")' | cut -c1-420 | tail -80 || true
+          fi
+          exit $rc
       # Last, and also after a failure or cancel: the runner leaves workerd running otherwise.
       - name: Stop the local server
         if: always()
